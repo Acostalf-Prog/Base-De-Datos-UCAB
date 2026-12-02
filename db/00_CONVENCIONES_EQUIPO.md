@@ -36,3 +36,25 @@ Los valores enumerados se escriben en minúsculas exactamente como en el documen
 
 ## 4. Qué NO se toca de los demás
 Cada integrante modifica únicamente sus carpetas (`db/manuel`, `db/pablo`, `db/alonso`, `app/<nombre>`). Los archivos comunes (esqueleto de la aplicación, script maestro, README) tienen un único dueño y se cambian por acuerdo.
+
+## 5. Códigos de error de las restricciones programadas (triggers y procedimientos)
+Todo error propio se lanza con `RAISE_APPLICATION_ERROR` y sigue esta regla, para que la aplicación web pueda reconocerlo y mostrar el mensaje al usuario:
+
+| Código | Uso |
+|---|---|
+| `-20001` | Error general de validación o de uso de un procedimiento (dato mal formado, objeto inexistente). |
+| `-200nn` | Incumplimiento de la restricción **RR-nn** del documento de Restricciones Relacionales (p. ej. RR-02 → `-20002`, RR-33 → `-20033`). |
+
+El texto del mensaje empieza siempre por el identificador de la regla: `RR-02: …`.
+Así, cada bloque usa los códigos de sus propias restricciones y no hay choques entre integrantes.
+
+## 6. Piezas PL/SQL y convención de nombres
+- Paquetes: `pkg_<tema>` (p. ej. `pkg_hito`). Triggers: `trg_<tabla>_rr<nn>`. Vistas de auditoría: `v_b<bloque>_violaciones` (debe devolver cero filas).
+- Las operaciones de la aplicación web que tocan varias tablas se hacen llamando a procedimientos del paquete (una sola llamada = una operación atómica; si falla, no queda nada a medias). La aplicación hace el `COMMIT`.
+
+## 7. Nombres del territorio (estado, municipio, parroquia)
+Se cargan del listado oficial («Distribución Política de Venezuela») sin abreviar ni corregir nombres; solo se eliminan los espacios sobrantes al inicio y al final. Para todos:
+- Un municipio sin parroquias (marcado «N/A» en el listado) tiene una única parroquia llamada `'Sin parroquia'`.
+- `'Dependencias Federales'` es un estado más; cada isla o archipiélago es un municipio suyo, con la parroquia `'Sin parroquia'`.
+- Hay nombres repetidos (municipios «Sucre», «Libertador»; parroquias «Catedral», «San José»): se distinguen por la clave compuesta, no por el nombre solo.
+- Las tablas `ESTADO`, `MUNICIPIO` y `PARROQUIA` las carga el script `db/manuel/05_manuel_datos.sql`; los demás bloques no deben insertar ni modificar filas en ellas.
