@@ -58,3 +58,12 @@ Se cargan del listado oficial («Distribución Política de Venezuela») sin abr
 - `'Dependencias Federales'` es un estado más; cada isla o archipiélago es un municipio suyo, con la parroquia `'Sin parroquia'`.
 - Hay nombres repetidos (municipios «Sucre», «Libertador»; parroquias «Catedral», «San José»): se distinguen por la clave compuesta, no por el nombre solo.
 - Las tablas `ESTADO`, `MUNICIPIO` y `PARROQUIA` las carga el script `db/manuel/05_manuel_datos.sql`; los demás bloques no deben insertar ni modificar filas en ellas.
+
+## 8. Seguridad lógica: roles y cuentas
+- Script `06_*_seguridad.sql` de cada integrante: lo ejecuta el administrador (SYSTEM) en `FREEPDB1`, después de los scripts de tablas, PL/SQL y datos. Cada integrante otorga privilegios solo sobre **sus** objetos.
+- Roles compartidos (se crean con `CREATE ROLE IF NOT EXISTS`, así que cada script puede otorgar a los mismos roles sin chocar): `rol_visitante`, `rol_institucion`, `rol_ente_turismo`. Los roles propios de actores del Bloque 3 (guía, comercio) los define Alonso con la misma regla: `rol_<actor>`.
+- Cuentas de la aplicación: `app_visitante`, `app_institucion`, `app_ente`. La aplicación abre la conexión con la cuenta que corresponde al actor que inició sesión; las cuentas no son dueñas de ningún objeto.
+- Después de conectar, la aplicación ejecuta `ALTER SESSION SET CURRENT_SCHEMA = rutas`, para escribir los nombres de tablas sin prefijo.
+- Las operaciones que deben cumplir reglas programadas (por ejemplo RR-02 y RR-33) se hacen llamando a procedimientos del paquete; el rol recibe `EXECUTE` y no recibe `UPDATE` ni `DELETE` directos sobre esas columnas y tablas.
+- Las claves de las cuentas se pasan por la variable `CLAVE_DEMO` del script (clave de demostración local); las claves reales nunca se suben a GitHub.
+- Pruebas de seguridad: `08_*_pruebas_seguridad.sql`, que se conecta con cada cuenta y comprueba lo permitido y lo bloqueado.
