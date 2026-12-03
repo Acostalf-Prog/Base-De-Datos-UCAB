@@ -176,6 +176,12 @@ END;
 -- ---------- Nombres repetidos que se distinguen por la clave compuesta ----------
 -- El listado oficial repite nombres en distintos estados (p. ej. el municipio «Sucre»).
 -- Cada fila es distinta porque la clave incluye estado (y municipio, en las parroquias).
+SET LINESIZE 120
+SET PAGESIZE 50
+COLUMN nombre_estado FORMAT A20
+COLUMN nombre_municipio FORMAT A25
+COLUMN nombre_parroquia FORMAT A20
+COLUMN veces_repetido FORMAT 999
 SELECT nombre_municipio, COUNT(*) AS veces_repetido
   FROM municipio GROUP BY nombre_municipio HAVING COUNT(*) > 1
  ORDER BY veces_repetido DESC, nombre_municipio FETCH FIRST 5 ROWS ONLY;
