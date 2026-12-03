@@ -1,10 +1,7 @@
 -- =====================================================================
 -- RutasVenezuela · Segunda Entrega · Sistemas de Bases de Datos (UCAB)
 -- Script 03 · DDL del Bloque 3 «Actores y Economía Local»
--- Autoría: Alonso Enrique Acosta Vera
--- Gestor: Oracle Database Free · Esquema de trabajo: RUTAS
--- Ejecutar DESPUÉS de 01_manuel_* y 02_pablo_*.
--- Las FKs hacia tablas de Bloque 1 y Bloque 2 van en 90_alonso_fk_cruzadas.sql.
+-- Autoría: Alonso Enrique Acosta Vera--
 -- =====================================================================
 
 SET DEFINE OFF
