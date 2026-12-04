@@ -1,0 +1,96 @@
+{% extends "bloque1/base.html" %}
+{% block titulo %}Registrar hito{% endblock %}
+{% block contenido %}
+<p class="migas"><a href="{{ url_for('bloque1.hitos') }}">Hitos</a> › Registrar</p>
+<div class="cabecera"><div>
+  <h1>Registrar un hito</h1>
+  <p class="sub">Se registra con el paquete <code>PKG_HITO.REGISTRAR</code>, que crea el hito, sus categorías y sus horarios en una sola operación y verifica RR-01, RR-02, RR-03, RR-04 y RR-33.</p>
+</div></div>
+
+<form class="panel formulario ancho-form" method="post" action="{{ url_for('bloque1.nuevo') }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+
+  <h2>Ubicación</h2>
+  <div class="tres">
+    <label>Estado
+      <select id="sel-e" name="e" required data-valor="{{ v.get('e', '') }}">
+        <option value="">Seleccione…</option>
+        {% for e in estados %}<option {{ 'selected' if e == v.get('e') }}>{{ e }}</option>{% endfor %}
+      </select></label>
+    <label>Municipio
+      <select id="sel-m" name="m" required data-valor="{{ v.get('m', '') }}"><option value="">Seleccione un estado</option></select></label>
+    <label>Parroquia
+      <select id="sel-p" name="p" required data-valor="{{ v.get('p', '') }}"><option value="">Seleccione un municipio</option></select></label>
+  </div>
+
+  <h2>Datos del hito</h2>
+  <label>Nombre del hito <input name="h" maxlength="150" required value="{{ v.get('h', '') }}"></label>
+  <div class="tres">
+    <label>Latitud <input name="latitud" inputmode="decimal" required placeholder="10.496800" value="{{ v.get('latitud', '') }}"></label>
+    <label>Longitud <input name="longitud" inputmode="decimal" required placeholder="-66.853000" value="{{ v.get('longitud', '') }}"></label>
+    <label>Elevación (m) <input name="elevacion" inputmode="decimal" required placeholder="905" value="{{ v.get('elevacion', '') }}"></label>
+  </div>
+  <label>Estado operativo
+    <select name="estado_operativo">
+      {% for e in estados_operativos %}<option {{ 'selected' if e == v.get('estado_operativo', 'disponible') }}>{{ e }}</option>{% endfor %}
+    </select></label>
+
+  <h2>Categorías <span class="menor">(al menos una · RR-33)</span></h2>
+  <div class="chequeos">
+    {% for c in categorias %}
+      <label class="check"><input type="checkbox" name="categorias" value="{{ c }}" {{ 'checked' if c in seleccionadas }}> {{ c }}</label>
+    {% endfor %}
+  </div>
+
+  <h2>Acceso <span class="menor">(RR-02)</span></h2>
+  <label class="radio"><input type="radio" name="libre_acceso" value="1" {{ 'checked' if v.get('libre_acceso') == '1' }}> Libre acceso (sin horario)</label>
+  <label class="radio"><input type="radio" name="libre_acceso" value="0" {{ 'checked' if v.get('libre_acceso') == '0' }}> Con horario de visita (al menos un horario)</label>
+  {% for i in (1, 2, 3) %}
+    <div class="fila-horario">
+      <span>Horario {{ i }}</span>
+      <input type="time" name="hor_ap_{{ i }}" value="{{ v.get('hor_ap_' ~ i, '') }}" aria-label="Apertura {{ i }}">
+      <span>a</span>
+      <input type="time" name="hor_ci_{{ i }}" value="{{ v.get('hor_ci_' ~ i, '') }}" aria-label="Cierre {{ i }}">
+    </div>
+  {% endfor %}
+
+  <div class="botones-form">
+    <button class="boton" type="submit">Registrar hito</button>
+    <a class="boton secundario" href="{{ url_for('bloque1.hitos') }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const e = document.getElementById('sel-e'), m = document.getElementById('sel-m'), p = document.getElementById('sel-p');
+  function llenar(sel, lista, vacio) {
+    const previo = sel.dataset.valor || '';
+    sel.innerHTML = '';
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = vacio; sel.appendChild(o0);
+    lista.forEach(function (t) {
+      const o = document.createElement('option'); o.textContent = t; o.value = t;
+      if (t === previo) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.dataset.valor = '';
+  }
+  async function cargarMunicipios() {
+    if (!e.value) { llenar(m, [], 'Seleccione un estado'); llenar(p, [], 'Seleccione un municipio'); return; }
+    const r = await fetch('{{ url_for("bloque1.api_municipios") }}?estado=' + encodeURIComponent(e.value));
+    llenar(m, await r.json(), 'Seleccione…');
+    await cargarParroquias();
+  }
+  async function cargarParroquias() {
+    if (!m.value) { llenar(p, [], 'Seleccione un municipio'); return; }
+    const r = await fetch('{{ url_for("bloque1.api_parroquias") }}?estado=' + encodeURIComponent(e.value) +
+                          '&municipio=' + encodeURIComponent(m.value));
+    llenar(p, await r.json(), 'Seleccione…');
+  }
+  e.addEventListener('change', function () { m.dataset.valor = ''; p.dataset.valor = ''; cargarMunicipios(); });
+  m.addEventListener('change', function () { p.dataset.valor = ''; cargarParroquias(); });
+  if (e.value) cargarMunicipios();
+})();
+</script>
+{% endblock %}

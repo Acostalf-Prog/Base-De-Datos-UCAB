@@ -1,0 +1,26 @@
+{% extends "bloque1/base.html" %}
+{% block titulo %}Auditoría de reglas{% endblock %}
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>Auditoría de reglas de negocio</h1>
+    <p class="sub">Consulta la vista <code>V_B1_VIOLACIONES</code>: hitos que incumplen RR-02 (libre acceso y horarios) o RR-33 (al menos una categoría).
+    Con los datos íntegros esta lista debe estar vacía.</p>
+  </div>
+</div>
+{% if filas %}
+  <div class="aviso aviso-regla">Se detectaron {{ filas|length }} incumplimiento(s).</div>
+  <div class="tabla-caja"><table class="tabla">
+    <thead><tr><th>Regla</th><th>Hito</th><th>Ubicación</th><th>Detalle</th></tr></thead>
+    <tbody>
+    {% for f in filas %}
+      <tr><td><span class="insignia mal">{{ f.regla }}</span></td>
+          <td><a href="{{ url_for('bloque1.ficha', e=f.nombre_estado, m=f.nombre_municipio, p=f.nombre_parroquia, h=f.nombre_hito) }}">{{ f.nombre_hito }}</a></td>
+          <td>{{ f.nombre_estado }} › {{ f.nombre_municipio }} › {{ f.nombre_parroquia }}</td>
+          <td>{{ f.detalle }}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+{% else %}
+  <div class="aviso aviso-ok">Sin incumplimientos: todos los hitos respetan RR-02 y RR-33.</div>
+{% endif %}
+{% endblock %}

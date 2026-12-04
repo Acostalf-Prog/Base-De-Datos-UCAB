@@ -1,0 +1,382 @@
+"""
+Rutas web del módulo F-01 «Ficha integral de hitos» (Bloque 1).
+
+  GET  /hitos                    listado con búsqueda avanzada, orden dinámico y paginación
+  GET  /hitos.csv                el mismo listado, completo, para Excel
+  GET  /hito?e=&m=&p=&h=         ficha integral del hito (reporte RC-01)
+  GET/POST /hito/nuevo           registrar un hito (solo institución; usa PKG_HITO)
+  POST /hito/accion/<nombre>     modificar o eliminar (solo institución)
+  GET  /auditoria                reglas de negocio que la base detecta rotas (institución y ente)
+  POST /rol                      cambiar el actor de la sesión (integración con el login de Alonso)
+"""
+import csv
+import io
+
+import oracledb
+from flask import (Response, abort, flash, jsonify, redirect, render_template, request,
+                   session, url_for)
+
+import config
+from . import bp
+from . import consultas as q
+from . import formularios as fm
+from . import geografia
+from .errores import es_objeto_no_disponible, mensaje_amigable
+from .seguridad import rol_actual, requiere_rol, token_csrf, verificar_csrf
+
+ESTADOS_OPERATIVOS = ("disponible", "en restauración", "clausurado temporalmente",
+                      "cerrado permanentemente")
+FILTROS = ("q", "estado", "categoria", "estado_op", "acceso", "proximos")
+
+
+# ---------------------------------------------------------------- plantillas
+
+@bp.app_context_processor
+def contexto():
+    def url_con(**cambios):
+        args = request.args.to_dict()
+        for clave, valor in cambios.items():
+            if valor is None or valor == "":
+                args.pop(clave, None)
+            else:
+                args[clave] = valor
+        return url_for(request.endpoint, **args)
+
+    return dict(
+        rol=rol_actual(),
+        etiquetas_rol=config.ETIQUETAS_ROL,
+        csrf_token=token_csrf,
+        url_con=url_con,
+        estados_operativos=ESTADOS_OPERATIVOS,
+    )
+
+
+@bp.app_template_filter("fecha")
+def filtro_fecha(valor):
+    return valor.strftime("%d/%m/%Y") if valor else "—"
+
+
+@bp.app_template_filter("coord")
+def filtro_coord(valor):
+    return f"{float(valor):.6f}" if valor is not None else "—"
+
+
+@bp.app_template_filter("num")
+def filtro_num(valor):
+    if valor is None:
+        return "—"
+    valor = float(valor)
+    texto = f"{valor:.0f}" if valor == int(valor) else f"{valor:.2f}".rstrip("0").rstrip(".")
+    return texto.replace(".", ",")      # coma decimal, como se escribe en español
+
+
+@bp.before_request
+def proteger_formularios():
+    if request.method == "POST":
+        verificar_csrf()
+
+
+@bp.errorhandler(oracledb.Error)
+def error_oracle(exc):
+    texto, tipo = mensaje_amigable(exc)
+    return render_template("bloque1/error.html", titulo="No se pudo completar la consulta",
+                           mensaje=texto, tipo=tipo), (503 if tipo == "conexion" else 500)
+
+
+@bp.errorhandler(404)
+def error_404(_exc):
+    return render_template("bloque1/error.html", titulo="No encontrado",
+                           mensaje="El hito o la página solicitada no existe.", tipo="error"), 404
+
+
+@bp.errorhandler(400)
+def error_400(exc):
+    return render_template("bloque1/error.html", titulo="Solicitud no válida",
+                           mensaje=getattr(exc, "description", "Solicitud no válida."),
+                           tipo="error"), 400
+
+
+# ---------------------------------------------------------------- inicio y actor
+
+@bp.route("/")
+def inicio():
+    return redirect(url_for("bloque1.hitos"))
+
+
+@bp.route("/rol", methods=["POST"])
+def cambiar_rol():
+    nuevo = request.form.get("rol")
+    if nuevo in config.CUENTAS:
+        session["rol"] = nuevo
+        flash(f"Ahora actúa como: {config.ETIQUETAS_ROL[nuevo]}. "
+              f"Oracle aplicará los privilegios de la cuenta {config.CUENTAS[nuevo].upper()}.", "ok")
+    destino = request.form.get("next", "")
+    if not destino.startswith("/") or destino.startswith("//"):
+        destino = url_for("bloque1.hitos")
+    return redirect(destino)
+
+
+# ---------------------------------------------------------------- listado
+
+def _leer_listado():
+    filtros = {c: (request.args.get(c) or "").strip() for c in FILTROS}
+    orden = request.args.get("orden", q.ORDEN_POR_DEFECTO)
+    if orden not in q.ORDEN:
+        orden = q.ORDEN_POR_DEFECTO
+    direccion = "desc" if request.args.get("dir") == "desc" else "asc"
+    return filtros, orden, direccion
+
+
+def _entero(valor, defecto):
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return defecto
+
+
+def _ventana(pagina, paginas, ancho=2):
+    """Números de página a mostrar: 1 … 4 5 [6] 7 8 … 20 (None = puntos suspensivos)."""
+    visibles = {1, paginas} | set(range(pagina - ancho, pagina + ancho + 1))
+    resultado, previo = [], 0
+    for n in sorted(v for v in visibles if 1 <= v <= paginas):
+        if n - previo > 1:
+            resultado.append(None)
+        resultado.append(n)
+        previo = n
+    return resultado
+
+
+@bp.route("/hitos")
+def hitos():
+    rol = rol_actual()
+    filtros, orden, direccion = _leer_listado()
+    tamano = _entero(request.args.get("tamano"), config.PAGINA_POR_DEFECTO)
+    if tamano not in config.TAMANOS_PAGINA:
+        tamano = config.PAGINA_POR_DEFECTO
+    pagina = _entero(request.args.get("pagina"), 1)
+
+    filas, total, pagina = q.listar_hitos(rol, filtros, orden, direccion, pagina, tamano)
+    paginas = max(1, -(-total // tamano))
+    return render_template(
+        "bloque1/hitos.html", filas=filas, total=total, pagina=pagina, paginas=paginas,
+        ventana=_ventana(pagina, paginas), tamano=tamano, tamanos=config.TAMANOS_PAGINA,
+        orden=orden, direccion=direccion, filtros=filtros,
+        desde=(pagina - 1) * tamano + 1 if total else 0, hasta=min(pagina * tamano, total),
+        estados=q.estados(rol), categorias=q.categorias(rol),
+        hay_filtros=any(filtros.values()))
+
+
+@bp.route("/hitos.csv")
+def hitos_csv():
+    filtros, orden, direccion = _leer_listado()
+    filas = q.listar_hitos_todos(rol_actual(), filtros, orden, direccion)
+    salida = io.StringIO()
+    escritor = csv.writer(salida, delimiter=";")
+    escritor.writerow(["Hito", "Estado", "Municipio", "Parroquia", "Categorías", "Acceso",
+                       "Estado operativo", "Eventos", "Calificación promedio"])
+    for f in filas:
+        escritor.writerow([f["nombre_hito"], f["nombre_estado"], f["nombre_municipio"],
+                           f["nombre_parroquia"], f["categorias"] or "",
+                           "Libre acceso" if f["libre_acceso"] == 1 else "Con horario",
+                           f["estado_operativo"], f["n_eventos"],
+                           "" if f["calificacion"] is None else str(f["calificacion"]).replace(".", ",")])
+    # BOM UTF-8 para que Excel muestre bien las tildes.
+    return Response("﻿" + salida.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=hitos_rutasvenezuela.csv"})
+
+
+# ---------------------------------------------------------------- ficha (RC-01)
+
+@bp.route("/hito")
+def ficha():
+    rol = rol_actual()
+    try:
+        k = fm.clave_hito(request.args)
+    except ValueError:
+        abort(404)
+    hito = q.obtener_hito(rol, k)
+    if hito is None:
+        abort(404)
+
+    try:
+        rutas = q.rutas_del_hito(rol, k)
+    except oracledb.Error as exc:
+        if not es_objeto_no_disponible(exc):
+            raise
+        rutas = None          # las tablas del Bloque 2 aún no existen o no están autorizadas
+
+    return render_template(
+        "bloque1/ficha.html", hito=hito, k=k,
+        aviso_geo=geografia.advertencia(hito["latitud"], hito["longitud"], guardado=False),
+        horarios=q.horarios(rol, k), categorias_hito=q.categorias_del_hito(rol, k),
+        custodia=q.custodia(rol, k) if rol in ("institucion", "ente") else None,
+        eventos=q.eventos(rol, k), anclaje=q.anclaje(rol, k),
+        evaluaciones=q.resumen_evaluaciones(rol, hito["id_objeto_evaluable"]),
+        rutas=rutas,
+        todas_categorias=q.categorias(rol) if rol == "institucion" else [])
+
+
+# ---------------------------------------------------------------- registrar (CRUD-01)
+
+def _leer_alta(form):
+    k = (fm.texto(form, "e", "el estado"), fm.texto(form, "m", "el municipio"),
+         fm.texto(form, "p", "la parroquia"), fm.texto(form, "h", "el nombre del hito"))
+    libre = form.get("libre_acceso")
+    if libre not in ("0", "1"):
+        raise ValueError("Indique si el hito es de libre acceso o si tiene horario.")
+    return (k,
+            fm.decimal(form, "latitud", "la latitud"),
+            fm.decimal(form, "longitud", "la longitud"),
+            fm.decimal(form, "elevacion", "la elevación"),
+            fm.texto(form, "estado_operativo", "el estado operativo"),
+            int(libre),
+            "|".join(form.getlist("categorias")),
+            fm.horarios_desde_form(form))
+
+
+@bp.route("/hito/nuevo", methods=["GET", "POST"])
+@requiere_rol("institucion")
+def nuevo():
+    rol = rol_actual()
+    if request.method == "POST":
+        try:
+            datos = _leer_alta(request.form)
+            q.registrar_hito(rol, *datos)
+            flash(f"Hito «{datos[0][3]}» registrado correctamente.", "ok")
+            aviso = geografia.advertencia(datos[1], datos[2])
+            if aviso:
+                flash(aviso, "advertencia")
+            return redirect(url_for("bloque1.ficha", e=datos[0][0], m=datos[0][1],
+                                    p=datos[0][2], h=datos[0][3]))
+        except ValueError as exc:
+            flash(str(exc), "regla")
+        except oracledb.Error as exc:
+            texto, tipo = mensaje_amigable(exc)
+            flash(texto, tipo)
+    return render_template("bloque1/nuevo.html", estados=q.estados(rol),
+                           categorias=q.categorias(rol), v=request.form,
+                           seleccionadas=set(request.form.getlist("categorias")))
+
+
+# ---------------------------------------------------------------- acciones de gestión
+
+def _a_estado(rol, k, f):
+    eo = fm.texto(f, "estado_operativo", "el estado operativo")
+    if q.cambiar_estado_operativo(rol, k, eo)[0] == 0:
+        raise ValueError("El hito ya no existe.")
+    return f"Estado operativo actualizado a «{eo}»."
+
+
+def _a_coordenadas(rol, k, f):
+    lat = fm.decimal(f, "latitud", "la latitud")
+    lon = fm.decimal(f, "longitud", "la longitud")
+    elev = fm.decimal(f, "elevacion", "la elevación")
+    if q.cambiar_coordenadas(rol, k, lat, lon, elev)[0] == 0:
+        raise ValueError("El hito ya no existe.")
+    aviso = geografia.advertencia(lat, lon)
+    if aviso:
+        flash(aviso, "advertencia")
+    return "Coordenadas y elevación actualizadas."
+
+
+def _a_acceso(rol, k, f):
+    libre = f.get("libre_acceso")
+    if libre not in ("0", "1"):
+        raise ValueError("Indique el tipo de acceso.")
+    q.cambiar_acceso(rol, k, int(libre), fm.horarios_desde_form(f))
+    return "Tipo de acceso actualizado." if libre == "0" else \
+        "El hito ahora es de libre acceso (sus horarios fueron eliminados)."
+
+
+def _a_horario_agregar(rol, k, f):
+    ap = fm.texto(f, "apertura", "la hora de apertura")
+    ci = fm.texto(f, "cierre", "la hora de cierre")
+    q.agregar_horario(rol, k, ap, ci)
+    return f"Horario {ap}–{ci} agregado."
+
+
+def _a_horario_quitar(rol, k, f):
+    ap, ci = fm.texto(f, "apertura", "la apertura"), fm.texto(f, "cierre", "el cierre")
+    q.quitar_horario(rol, k, ap, ci)
+    return f"Horario {ap}–{ci} eliminado."
+
+
+def _a_categoria_agregar(rol, k, f):
+    cat = fm.texto(f, "categoria_nueva", "la categoría")
+    q.agregar_categoria(rol, k, cat)
+    return f"Categoría «{cat}» agregada."
+
+
+def _a_categoria_quitar(rol, k, f):
+    cat = fm.texto(f, "categoria", "la categoría")
+    q.quitar_categoria(rol, k, cat)
+    return f"Categoría «{cat}» retirada."
+
+
+def _a_evento_crear(rol, k, f):
+    nombre = fm.texto(f, "nombre_evento", "el nombre del evento")
+    q.crear_evento(rol, k, nombre, fm.fecha(f, "fecha_inicio", "la fecha de inicio"),
+                   fm.fecha(f, "fecha_fin", "la fecha de fin"))
+    return f"Evento «{nombre}» creado."
+
+
+def _a_evento_eliminar(rol, k, f):
+    nombre = fm.texto(f, "nombre_evento", "el evento")
+    q.eliminar_evento(rol, k, nombre)
+    return f"Evento «{nombre}» eliminado."
+
+
+def _a_eliminar(rol, k, f):
+    q.eliminar_hito(rol, k)
+    return f"Hito «{k[3]}» eliminado junto con sus categorías, horarios, eventos, anclaje y custodias."
+
+
+ACCIONES = {
+    "estado": _a_estado, "coordenadas": _a_coordenadas, "acceso": _a_acceso,
+    "horario-agregar": _a_horario_agregar, "horario-quitar": _a_horario_quitar,
+    "categoria-agregar": _a_categoria_agregar, "categoria-quitar": _a_categoria_quitar,
+    "evento-crear": _a_evento_crear, "evento-eliminar": _a_evento_eliminar,
+    "eliminar": _a_eliminar,
+}
+
+
+@bp.route("/hito/accion/<nombre>", methods=["POST"])
+@requiere_rol("institucion")
+def accion(nombre):
+    if nombre not in ACCIONES:
+        abort(404)
+    try:
+        k = fm.clave_hito(request.form)
+    except ValueError:
+        abort(404)
+    exito = False
+    try:
+        flash(ACCIONES[nombre](rol_actual(), k, request.form), "ok")
+        exito = True
+    except ValueError as exc:
+        flash(str(exc), "regla")
+    except oracledb.Error as exc:
+        texto, tipo = mensaje_amigable(exc)
+        flash(texto, tipo)
+    if nombre == "eliminar" and exito:
+        return redirect(url_for("bloque1.hitos"))
+    return redirect(url_for("bloque1.ficha", e=k[0], m=k[1], p=k[2], h=k[3]))
+
+
+# ---------------------------------------------------------------- auditoría y apoyo
+
+@bp.route("/auditoria")
+@requiere_rol("institucion", "ente")
+def auditoria():
+    return render_template("bloque1/auditoria.html", filas=q.violaciones(rol_actual()))
+
+
+@bp.route("/api/municipios")
+def api_municipios():
+    return jsonify(q.municipios(rol_actual(), request.args.get("estado", "")))
+
+
+@bp.route("/api/parroquias")
+def api_parroquias():
+    return jsonify(q.parroquias(rol_actual(), request.args.get("estado", ""),
+                                request.args.get("municipio", "")))

@@ -1,0 +1,235 @@
+{% extends "bloque1/base.html" %}
+{% block titulo %}{{ hito.nombre_hito }}{% endblock %}
+
+{% macro campos_clave() %}
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="e" value="{{ k[0] }}">
+  <input type="hidden" name="m" value="{{ k[1] }}">
+  <input type="hidden" name="p" value="{{ k[2] }}">
+  <input type="hidden" name="h" value="{{ k[3] }}">
+{% endmacro %}
+
+{% macro filas_horario(prefijo='hor') %}
+  {% for i in (1, 2, 3) %}
+    <div class="fila-horario">
+      <span>Horario {{ i }}</span>
+      <input type="time" name="{{ prefijo }}_ap_{{ i }}" aria-label="Apertura {{ i }}">
+      <span>a</span>
+      <input type="time" name="{{ prefijo }}_ci_{{ i }}" aria-label="Cierre {{ i }}">
+    </div>
+  {% endfor %}
+{% endmacro %}
+
+{% set clase_estado = {'disponible': 'bien', 'en restauración': 'aviso', 'clausurado temporalmente': 'alerta', 'cerrado permanentemente': 'mal'}.get(hito.estado_operativo, '') %}
+
+{% block contenido %}
+<p class="migas"><a href="{{ url_for('bloque1.hitos') }}">Hitos</a> › {{ hito.nombre_estado }} › {{ hito.nombre_municipio }} › {{ hito.nombre_parroquia }}</p>
+
+<div class="cabecera">
+  <div>
+    <h1>{{ hito.nombre_hito }}</h1>
+    <p class="sub">
+      <span class="insignia {{ clase_estado }}">{{ hito.estado_operativo }}</span>
+      <span class="insignia neutra">{{ 'Libre acceso' if hito.libre_acceso == 1 else 'Con horario de visita' }}</span>
+      {% for c in categorias_hito %}<span class="insignia etiqueta">{{ c }}</span>{% endfor %}
+    </p>
+  </div>
+  <div class="acciones">
+    <button class="boton secundario" type="button" onclick="window.print()">Imprimir ficha</button>
+  </div>
+</div>
+
+{% if aviso_geo %}<div class="aviso aviso-advertencia">{{ aviso_geo }}</div>{% endif %}
+
+<div class="rejilla">
+  <section class="panel">
+    <h2>Ubicación</h2>
+    <dl class="datos">
+      <dt>Estado</dt><dd>{{ hito.nombre_estado }}</dd>
+      <dt>Municipio</dt><dd>{{ hito.nombre_municipio }}</dd>
+      <dt>Parroquia</dt><dd>{{ hito.nombre_parroquia }}</dd>
+      <dt>Latitud</dt><dd>{{ hito.latitud|coord }}</dd>
+      <dt>Longitud</dt><dd>{{ hito.longitud|coord }}</dd>
+      <dt>Elevación</dt><dd>{{ hito.elevacion|num }} m s. n. m.</dd>
+    </dl>
+    <p><a class="enlace-externo" target="_blank" rel="noopener"
+          href="https://www.openstreetmap.org/?mlat={{ hito.latitud|coord }}&amp;mlon={{ hito.longitud|coord }}#map=17/{{ hito.latitud|coord }}/{{ hito.longitud|coord }}">Ver en el mapa ↗</a></p>
+  </section>
+
+  <section class="panel">
+    <h2>Acceso y horarios</h2>
+    {% if hito.libre_acceso == 1 %}
+      <p>Hito de <strong>libre acceso</strong>: se puede visitar en cualquier momento (RR-02: no tiene horarios registrados).</p>
+    {% else %}
+      <table class="tabla chica"><thead><tr><th>Apertura</th><th>Cierre</th>{% if rol == 'institucion' %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+      {% for s in horarios %}
+        <tr><td>{{ s.hora_apertura }}</td><td>{{ s.hora_cierre }}</td>
+          {% if rol == 'institucion' %}<td class="der">
+            <form method="post" action="{{ url_for('bloque1.accion', nombre='horario-quitar') }}">
+              {{ campos_clave() }}<input type="hidden" name="apertura" value="{{ s.hora_apertura }}"><input type="hidden" name="cierre" value="{{ s.hora_cierre }}">
+              <button class="mini peligro" type="submit">Quitar</button></form></td>{% endif %}
+        </tr>
+      {% else %}<tr><td colspan="3" class="vacio">Sin horarios registrados.</td></tr>
+      {% endfor %}
+      </tbody></table>
+    {% endif %}
+    {% if custodia is not none %}
+      <h3>Institución en custodia</h3>
+      <p>{% if custodia %}{% for rif in custodia %}<span class="insignia neutra">{{ rif }}</span> {% endfor %}{% else %}<span class="menor">Sin custodia registrada.</span>{% endif %}</p>
+    {% endif %}
+  </section>
+
+  <section class="panel ancho">
+    <h2>Eventos <span class="contador">{{ eventos|length }}</span></h2>
+    <table class="tabla chica">
+      <thead><tr><th>Evento</th><th>Inicio</th><th>Fin</th><th>Situación</th>{% if rol == 'institucion' %}<th></th>{% endif %}</tr></thead>
+      <tbody>
+      {% for ev in eventos %}
+        <tr><td>{{ ev.nombre_evento }}</td><td>{{ ev.fecha_inicio|fecha }}</td><td>{{ ev.fecha_fin|fecha }}</td>
+            <td><span class="insignia {{ {'en curso': 'bien', 'próximo': 'aviso', 'finalizado': 'neutra'}[ev.situacion] }}">{{ ev.situacion }}</span></td>
+            {% if rol == 'institucion' %}<td class="der">
+              <form method="post" action="{{ url_for('bloque1.accion', nombre='evento-eliminar') }}" onsubmit="return confirm('¿Eliminar este evento?')">
+                {{ campos_clave() }}<input type="hidden" name="nombre_evento" value="{{ ev.nombre_evento }}">
+                <button class="mini peligro" type="submit">Eliminar</button></form></td>{% endif %}
+        </tr>
+      {% else %}<tr><td colspan="5" class="vacio">Este hito no tiene eventos registrados.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>Realidad aumentada</h2>
+    {% if anclaje %}
+      <dl class="datos">
+        <dt>Recurso 3D</dt><dd class="corto">{{ anclaje.identificador_recurso_3d }}</dd>
+        <dt>Posición</dt><dd>{{ anclaje.latitud|coord }}, {{ anclaje.longitud|coord }}</dd>
+        <dt>Altitud sobre el suelo</dt><dd>{{ anclaje.altitud_sobre_suelo|num }} m</dd>
+        <dt>Azimut / inclinación / rotación</dt><dd>{{ anclaje.azimut|num }}° / {{ anclaje.inclinacion|num }}° / {{ anclaje.rotacion|num }}°</dd>
+        <dt>Radio de activación</dt><dd>{{ anclaje.radio_activacion_m|num }} m</dd>
+        <dt>Escala</dt><dd>{{ anclaje.escala|num }}</dd>
+      </dl>
+    {% else %}
+      <p class="menor">Este hito aún no tiene un anclaje de realidad aumentada.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Rutas que lo incluyen</h2>
+    {% if rutas is none %}
+      <p class="menor">Esta sección se activa cuando las tablas de rutas (Bloque 2) estén creadas y autorizadas para su rol.</p>
+    {% elif rutas %}
+      <table class="tabla chica"><thead><tr><th>Ruta</th><th>Municipio</th><th>Dificultad</th><th>Orden</th></tr></thead><tbody>
+      {% for r in rutas %}<tr><td>{{ r.nombre_ruta }}</td><td>{{ r.nombre_municipio }}</td><td>{{ r.nivel_dificultad }}</td><td class="num">{{ r.orden }}</td></tr>{% endfor %}
+      </tbody></table>
+    {% else %}
+      <p class="menor">Ninguna ruta incluye este hito todavía.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel ancho">
+    <h2>Evaluaciones de visitantes</h2>
+    {% if evaluaciones and evaluaciones.resumen.n %}
+      {% set r = evaluaciones.resumen %}
+      <div class="resumen-eval">
+        <div class="cifra"><strong>{{ r.promedio|num }}</strong><span>calificación promedio (1–5)</span></div>
+        <div class="cifra"><strong>{{ r.seguridad|num }}</strong><span>seguridad percibida (1–5)</span></div>
+        <div class="cifra"><strong>{{ r.n }}</strong><span>evaluación(es), {{ r.verificadas|int }} verificada(s)</span></div>
+        <div class="barras">
+          {% for n in (5, 4, 3, 2, 1) %}
+            {% set c = evaluaciones.distribucion.get(n, 0) %}
+            <div class="barra-fila"><span>{{ n }}★</span><div class="barra-fondo"><div class="barra-valor" style="width: {{ (100 * c / r.n)|round|int }}%"></div></div><span class="num">{{ c }}</span></div>
+          {% endfor %}
+        </div>
+      </div>
+      <h3>Opiniones recientes</h3>
+      <ul class="opiniones">
+        {% for o in evaluaciones.ultimas %}
+          <li><div class="menor">{{ o.fecha_emision|fecha }} · {{ o.calificacion }}★ · seguridad {{ o.seguridad_percibida }}/5
+              {% if o.marca_verificacion == 1 %}<span class="insignia bien">verificada</span>{% endif %}</div>
+              <p>{{ o.opinion }}</p></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="menor">Este hito todavía no tiene evaluaciones.</p>
+    {% endif %}
+  </section>
+</div>
+
+{% if rol == 'institucion' %}
+<section class="panel gestion noimprimir">
+  <h2>Gestión del hito <span class="menor">(solo institución patrimonial)</span></h2>
+  <p class="menor">Cada operación se ejecuta con la cuenta APP_INSTITUCION. Las reglas RR-01 a RR-07, RR-02 y RR-33 las hace cumplir Oracle; si una operación las rompe, verá el mensaje de la regla.</p>
+
+  <div class="rejilla">
+    <form class="formulario" method="post" action="{{ url_for('bloque1.accion', nombre='estado') }}">
+      {{ campos_clave() }}
+      <h3>Estado operativo</h3>
+      <select name="estado_operativo">{% for e in estados_operativos %}<option {{ 'selected' if e == hito.estado_operativo }}>{{ e }}</option>{% endfor %}</select>
+      <button class="boton" type="submit">Actualizar estado</button>
+    </form>
+
+    <form class="formulario" method="post" action="{{ url_for('bloque1.accion', nombre='coordenadas') }}">
+      {{ campos_clave() }}
+      <h3>Coordenadas y elevación</h3>
+      <label>Latitud <input name="latitud" value="{{ hito.latitud|coord }}" inputmode="decimal"></label>
+      <label>Longitud <input name="longitud" value="{{ hito.longitud|coord }}" inputmode="decimal"></label>
+      <label>Elevación (m) <input name="elevacion" value="{{ hito.elevacion|num }}" inputmode="decimal"></label>
+      <button class="boton" type="submit">Guardar coordenadas</button>
+    </form>
+
+    <form class="formulario" method="post" action="{{ url_for('bloque1.accion', nombre='categoria-agregar') }}">
+      {{ campos_clave() }}
+      <h3>Categorías</h3>
+      <div class="chips">
+        {% for c in categorias_hito %}
+          <span class="chip">{{ c }}
+            <button type="submit" class="chip-x" title="Retirar categoría" formaction="{{ url_for('bloque1.accion', nombre='categoria-quitar') }}" name="categoria" value="{{ c }}" formnovalidate>×</button></span>
+        {% endfor %}
+      </div>
+      <select name="categoria_nueva" required><option value="">Agregar categoría…</option>
+        {% for c in todas_categorias if c not in categorias_hito %}<option>{{ c }}</option>{% endfor %}</select>
+      <button class="boton" type="submit">Agregar</button>
+    </form>
+
+    <form class="formulario" method="post" action="{{ url_for('bloque1.accion', nombre='acceso') }}">
+      {{ campos_clave() }}
+      <h3>Tipo de acceso (RR-02)</h3>
+      <label class="radio"><input type="radio" name="libre_acceso" value="1" {{ 'checked' if hito.libre_acceso == 1 }}> Libre acceso (se borran los horarios)</label>
+      <label class="radio"><input type="radio" name="libre_acceso" value="0" {{ 'checked' if hito.libre_acceso == 0 }}> Con horario de visita</label>
+      <p class="menor">Si elige «con horario» al convertir un hito libre, indique al menos un horario:</p>
+      {{ filas_horario('hor') }}
+      <button class="boton" type="submit">Aplicar tipo de acceso</button>
+    </form>
+
+    {% if hito.libre_acceso == 0 %}
+    <form class="formulario" method="post" action="{{ url_for('bloque1.accion', nombre='horario-agregar') }}">
+      {{ campos_clave() }}
+      <h3>Agregar un horario</h3>
+      <label>Apertura <input type="time" name="apertura" required></label>
+      <label>Cierre <input type="time" name="cierre" required></label>
+      <button class="boton" type="submit">Agregar horario</button>
+    </form>
+    {% endif %}
+
+    <form class="formulario" method="post" action="{{ url_for('bloque1.accion', nombre='evento-crear') }}">
+      {{ campos_clave() }}
+      <h3>Nuevo evento (RR-05)</h3>
+      <label>Nombre <input name="nombre_evento" maxlength="150" required></label>
+      <label>Inicio <input type="date" name="fecha_inicio" required></label>
+      <label>Fin <input type="date" name="fecha_fin" required></label>
+      <button class="boton" type="submit">Crear evento</button>
+    </form>
+
+    <form class="formulario zona-peligro" method="post" action="{{ url_for('bloque1.accion', nombre='eliminar') }}"
+          onsubmit="return confirm('Se eliminará el hito con sus categorías, horarios, eventos, anclaje y custodias. ¿Continuar?')">
+      {{ campos_clave() }}
+      <h3>Eliminar el hito</h3>
+      <p class="menor">Se rechaza si el hito tiene evaluaciones o forma parte de una ruta.</p>
+      <button class="boton peligro" type="submit">Eliminar hito</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
