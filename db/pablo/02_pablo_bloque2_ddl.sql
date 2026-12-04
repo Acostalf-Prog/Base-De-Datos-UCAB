@@ -5,9 +5,9 @@
 -- Gestor: Oracle Database Free (23ai) · Esquema de trabajo: RUTAS
 -- Re-ejecutable: elimina primero las tablas propias del bloque y las vuelve a crear.
 -- Las claves foráneas hacia tablas de otros bloques se agregan en el script 90.
--- Restricciones declarativas incluidas: RR-10, RR-13, RR-14, RR-17, RR-18, RR-41
--- Restricciones programadas (script 04): RR-11, RR-12, RR-15, RR-16, RR-19,
---   RR-20, RR-21, RR-22, RR-35, RR-36, RR-37, RR-38, RR-39, RR-40
+-- Restricciones declarativas: RR-10, RR-13, RR-14, RR-17, RR-18 (parte local), RR-41.
+-- Restricciones programadas (script 04): RR-11, RR-12, RR-15, RR-16, RR-18 (prórrogas),
+--   RR-19, RR-20, RR-21, RR-22, RR-35, RR-36, RR-37, RR-38, RR-39, RR-40.
 -- =====================================================================
 
 SET DEFINE OFF
