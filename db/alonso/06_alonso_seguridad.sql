@@ -1,0 +1,148 @@
+-- =====================================================================
+-- RutasVenezuela · Segunda Entrega · Sistemas de Bases de Datos (UCAB)
+-- Script 06 · Seguridad lógica (roles, privilegios y cuentas) del Bloque 3
+-- Autoría: Alonso Enrique Acosta Vera--
+-- =====================================================================
+
+DEFINE CLAVE_DEMO = "Rutas2026_Demo"
+
+-- ---------- 1. Roles compartidos y roles propios del Bloque 3 ----------
+CREATE ROLE IF NOT EXISTS rol_visitante;
+CREATE ROLE IF NOT EXISTS rol_institucion;
+CREATE ROLE IF NOT EXISTS rol_ente_turismo;
+CREATE ROLE IF NOT EXISTS rol_comercio;
+CREATE ROLE IF NOT EXISTS rol_guia;
+
+-- ---------- 2. Privilegios sobre tablas del esquema RUTAS (Bloque 3) ----------
+
+-- A) ROL_VISITANTE:
+--    Consulta catálogos públicos (instituciones, comercios, horarios, guías, experiencias)
+--    Gestiona su propio perfil (visitante, visitante_accesibilidad) y adquiere/consulta credenciales (sin DELETE)
+GRANT SELECT ON rutas.institucion                TO rol_visitante;
+GRANT SELECT ON rutas.funcionario_publico        TO rol_visitante;
+GRANT SELECT ON rutas.comercio_o_aliado          TO rol_visitante;
+GRANT SELECT ON rutas.comercio_horario_comercial TO rol_visitante;
+GRANT SELECT ON rutas.opera_cerca                TO rol_visitante;
+GRANT SELECT ON rutas.guia_o_baquiano            TO rol_visitante;
+GRANT SELECT ON rutas.guia_especialidad          TO rol_visitante;
+GRANT SELECT ON rutas.guia_idioma                TO rol_visitante;
+GRANT SELECT ON rutas.experiencia_promocional    TO rol_visitante;
+GRANT SELECT ON rutas.incluye                    TO rol_visitante;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.visitante               TO rol_visitante;
+GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.visitante_accesibilidad TO rol_visitante;
+GRANT SELECT, INSERT ON rutas.reportante                              TO rol_visitante;
+
+-- Credenciales: solo lectura e inserción directa; actualización/canje vía procedimiento
+GRANT SELECT, INSERT ON rutas.credencial_digital TO rol_visitante;
+GRANT EXECUTE ON rutas.pkg_b3_integridad         TO rol_visitante;
+
+-- B) ROL_INSTITUCION:
+--    Gestiona instituciones y funcionarios públicos (CRUD-03) y consulta actores
+GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.institucion         TO rol_institucion;
+GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.funcionario_publico TO rol_institucion;
+GRANT SELECT, INSERT ON rutas.reportante                          TO rol_institucion;
+GRANT SELECT ON rutas.comercio_o_aliado                           TO rol_institucion;
+GRANT SELECT ON rutas.opera_cerca                                 TO rol_institucion;
+GRANT SELECT ON rutas.guia_o_baquiano                             TO rol_institucion;
+GRANT SELECT ON rutas.visitante                                   TO rol_institucion;
+GRANT EXECUTE ON rutas.pkg_b3_integridad                          TO rol_institucion;
+
+-- C) ROL_ENTE_TURISMO:
+--    Consulta integral de oferta comercial, guías, experiencias y credenciales
+GRANT SELECT ON rutas.institucion                TO rol_ente_turismo;
+GRANT SELECT ON rutas.funcionario_publico        TO rol_ente_turismo;
+GRANT SELECT ON rutas.comercio_o_aliado          TO rol_ente_turismo;
+GRANT SELECT ON rutas.comercio_horario_comercial TO rol_ente_turismo;
+GRANT SELECT ON rutas.opera_cerca                TO rol_ente_turismo;
+GRANT SELECT ON rutas.guia_o_baquiano            TO rol_ente_turismo;
+GRANT SELECT ON rutas.guia_especialidad          TO rol_ente_turismo;
+GRANT SELECT ON rutas.guia_idioma                TO rol_ente_turismo;
+GRANT SELECT ON rutas.experiencia_promocional    TO rol_ente_turismo;
+GRANT SELECT ON rutas.incluye                    TO rol_ente_turismo;
+GRANT SELECT ON rutas.credencial_digital         TO rol_ente_turismo;
+GRANT SELECT ON rutas.visitante                  TO rol_ente_turismo;
+GRANT EXECUTE ON rutas.pkg_b3_integridad         TO rol_ente_turismo;
+
+-- D) ROL_COMERCIO:
+--    Gestiona su registro comercial, horarios, cercanía y experiencias promocionales (CRUD-03, CRUD-07)
+--    Valida/canjea credenciales exclusivamente mediante pkg_b3_integridad.pr_gestionar_credencial
+GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.comercio_o_aliado          TO rol_comercio;
+GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.comercio_horario_comercial TO rol_comercio;
+GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.opera_cerca                TO rol_comercio;
+GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.experiencia_promocional    TO rol_comercio;
+GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.incluye                    TO rol_comercio;
+GRANT SELECT, INSERT ON rutas.objeto_reservable                          TO rol_comercio;
+GRANT SELECT, INSERT ON rutas.validador                                  TO rol_comercio;
+GRANT SELECT ON rutas.credencial_digital                                 TO rol_comercio;
+GRANT SELECT ON rutas.guia_o_baquiano                                    TO rol_comercio;
+GRANT EXECUTE ON rutas.pkg_b3_integridad                                 TO rol_comercio;
+
+-- E) ROL_GUIA:
+--    Gestiona su perfil profesional (CRUD-10), experiencias (CRUD-07) y canjea credenciales (sin UPDATE directo)
+GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.guia_o_baquiano         TO rol_guia;
+GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.guia_especialidad       TO rol_guia;
+GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.guia_idioma             TO rol_guia;
+GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.experiencia_promocional TO rol_guia;
+GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.incluye                 TO rol_guia;
+GRANT SELECT, INSERT ON rutas.reportante                              TO rol_guia;
+GRANT SELECT, INSERT ON rutas.validador                               TO rol_guia;
+GRANT SELECT ON rutas.credencial_digital                              TO rol_guia;
+GRANT SELECT ON rutas.comercio_o_aliado                               TO rol_guia;
+GRANT EXECUTE ON rutas.pkg_b3_integridad                              TO rol_guia;
+
+-- ---------- 3. Cuentas de aplicación (no dueñas de objetos) ----------
+BEGIN
+  FOR u IN (
+    SELECT 'APP_VISITANTE'   AS usr, 'ROL_VISITANTE'   AS rl FROM dual UNION ALL
+    SELECT 'APP_INSTITUCION' AS usr, 'ROL_INSTITUCION' AS rl FROM dual UNION ALL
+    SELECT 'APP_ENTE'        AS usr, 'ROL_ENTE_TURISMO' AS rl FROM dual UNION ALL
+    SELECT 'APP_COMERCIO'    AS usr, 'ROL_COMERCIO'    AS rl FROM dual UNION ALL
+    SELECT 'APP_GUIA'        AS usr, 'ROL_GUIA'        AS rl FROM dual
+  ) LOOP
+    BEGIN
+      EXECUTE IMMEDIATE 'CREATE USER ' || u.usr || ' IDENTIFIED BY "' || '&CLAVE_DEMO' || '"';
+    EXCEPTION
+      WHEN OTHERS THEN
+        IF SQLCODE = -1920 THEN -- ya existe
+          EXECUTE IMMEDIATE 'ALTER USER ' || u.usr || ' IDENTIFIED BY "' || '&CLAVE_DEMO' || '"';
+        ELSE
+          RAISE;
+        END IF;
+    END;
+    EXECUTE IMMEDIATE 'GRANT CREATE SESSION TO ' || u.usr;
+    EXECUTE IMMEDIATE 'GRANT ' || u.rl || ' TO ' || u.usr;
+  END LOOP;
+END;
+/
+
+CREATE OR REPLACE FUNCTION fn_rls_visitante(
+  p_schema IN VARCHAR2,
+  p_objeto IN VARCHAR2
+) RETURN VARCHAR2
+AS
+BEGIN
+  IF SYS_CONTEXT('RUTAS_CTX', 'TIPO_ACTOR') <> 'VISITANTE'
+     OR SYS_CONTEXT('RUTAS_CTX', 'TIPO_DOCUMENTO') IS NULL
+     OR SYS_CONTEXT('RUTAS_CTX', 'NUMERO_DOCUMENTO') IS NULL THEN
+    RETURN '1 = 0';
+  END IF;
+
+  RETURN
+    'tipo_documento = SYS_CONTEXT(''RUTAS_CTX'', ''TIPO_DOCUMENTO'') ' ||
+    'AND numero_documento = SYS_CONTEXT(''RUTAS_CTX'', ''NUMERO_DOCUMENTO'')';
+END;
+/
+
+BEGIN
+  DBMS_RLS.ADD_POLICY(
+    object_schema   => 'RUTAS',
+    object_name     => 'VISITANTE',
+    policy_name     => 'POL_VISITANTE_PROPIO',
+    function_schema => 'RUTAS',
+    policy_function => 'FN_RLS_VISITANTE',
+    statement_types => 'SELECT,INSERT,UPDATE,DELETE',
+    update_check    => TRUE
+  );
+END;
+/

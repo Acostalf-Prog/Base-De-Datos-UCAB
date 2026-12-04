@@ -308,10 +308,18 @@ CREATE OR REPLACE PACKAGE BODY pkg_b3_integridad AS
     v_estado_actual credencial_digital.estado%TYPE;
     v_id_obj_res    credencial_digital.id_objeto_reservable%TYPE;
   BEGIN
-    IF p_nuevo_estado NOT IN ('emitido', 'canjeado', 'cancelado', 'vencido') THEN
+    IF p_nuevo_estado IS NULL
+       OR p_nuevo_estado NOT IN ('emitido', 'canjeado', 'cancelado', 'vencido') THEN
       RAISE_APPLICATION_ERROR(
         err_cred_estado_invalido,
-        'Estado de credencial no válido: ' || p_nuevo_estado
+        'CRUD-07: Estado de credencial no válido.'
+      );
+    END IF;
+
+    IF p_fecha_hora_uso IS NULL THEN
+      RAISE_APPLICATION_ERROR(
+        err_cred_estado_invalido,
+        'CRUD-07: La fecha y hora de uso no puede ser nula.'
       );
     END IF;
 
@@ -390,6 +398,12 @@ CREATE OR REPLACE PACKAGE BODY pkg_b3_integridad AS
       RAISE_APPLICATION_ERROR(
         err_cred_estado_invalido,
         'CRUD-07: No se puede cancelar una credencial ya canjeada.'
+      );
+    ELSIF v_estado_actual <> 'emitido'
+       OR p_nuevo_estado = 'emitido' THEN
+      RAISE_APPLICATION_ERROR(
+        err_cred_estado_invalido,
+        'CRUD-07: Solo una credencial emitida puede cambiar a canjeada, cancelada o vencida; no se permite reactivarla.'
       );
     END IF;
 
@@ -610,6 +624,13 @@ CREATE OR REPLACE TRIGGER trg_b3_credencial_biu
 BEFORE INSERT OR UPDATE ON credencial_digital
 FOR EACH ROW
 BEGIN
+  IF INSERTING AND (:NEW.estado IS NULL OR :NEW.estado <> 'emitido') THEN
+    RAISE_APPLICATION_ERROR(
+      pkg_b3_integridad.err_cred_estado_invalido,
+      'CRUD-07: Toda credencial nueva debe crearse en estado "emitido".'
+    );
+  END IF;
+
   pkg_b3_integridad.pr_validar_credencial(
     p_fecha_hora_programada  => :NEW.fecha_hora_programada,
     p_monto_abonado          => :NEW.monto_abonado,
@@ -619,7 +640,6 @@ BEGIN
   );
 END;
 /
-SHOW ERRORS TRIGGER trg_b3_credencial_biu
 
 CREATE OR REPLACE TRIGGER trg_b3_credencial_no_delete
 BEFORE DELETE ON credencial_digital
