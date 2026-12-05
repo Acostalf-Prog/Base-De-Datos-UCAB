@@ -19,6 +19,7 @@ WHENEVER SQLERROR EXIT SQL.SQLCODE
 
 -- ======================= 1. VISITANTE =======================
 CONNECT app_visitante/&clave_demo@&dsn
+SET SERVEROUTPUT ON SIZE UNLIMITED
 ALTER SESSION SET CURRENT_SCHEMA = rutas;
 PROMPT === APP_VISITANTE (rol_visitante) ===
 
@@ -171,6 +172,7 @@ END;
 
 -- ======================= 2. INSTITUCIÓN =======================
 CONNECT app_institucion/&clave_demo@&dsn
+SET SERVEROUTPUT ON SIZE UNLIMITED
 ALTER SESSION SET CURRENT_SCHEMA = rutas;
 PROMPT === APP_INSTITUCION (rol_institucion) ===
 
@@ -277,7 +279,7 @@ BEGIN
             AND estado = 'preliminar'
             AND ROWNUM = 1;
          pkg_b2_gestion_incidencias.verificar_incidencia(
-           v_numero, 'alta', 'G-20001234-1', 'Carlos Eduardo Mendoza');
+           v_numero, 'crítica', 'G-20001234-1', 'Carlos Eduardo Mendoza');
          pkg_b2_gestion_incidencias.prorrogar_incidencia(
            v_numero, TRUNC(SYSDATE) + 14, 'Prueba de prórroga autorizada.');
          pkg_b2_gestion_incidencias.cerrar_incidencia(
@@ -285,7 +287,7 @@ BEGIN
          SELECT estado, severidad INTO v_estado, v_severidad
            FROM incidencia
           WHERE numero_reporte = v_numero;
-         IF v_estado <> 'resuelta' OR v_severidad <> 'alta' THEN
+         IF v_estado <> 'resuelta' OR v_severidad <> 'crítica' THEN
            RAISE_APPLICATION_ERROR(-20999, 'No se completó el flujo de incidencia.');
          END IF;
        END;]');
@@ -324,6 +326,7 @@ END;
 
 -- ======================= 3. ENTE DE TURISMO =======================
 CONNECT app_ente/&clave_demo@&dsn
+SET SERVEROUTPUT ON SIZE UNLIMITED
 ALTER SESSION SET CURRENT_SCHEMA = rutas;
 PROMPT === APP_ENTE (rol_ente_turismo) ===
 
@@ -430,7 +433,7 @@ BEGIN
             AND estado = 'preliminar'
             AND ROWNUM = 1;
          pkg_b2_gestion_incidencias.verificar_incidencia(
-           v_numero, 'alta', 'G-20001234-1', 'Carlos Eduardo Mendoza');
+           v_numero, 'crítica', 'G-20001234-1', 'Carlos Eduardo Mendoza');
          pkg_b2_gestion_incidencias.prorrogar_incidencia(
            v_numero, TRUNC(SYSDATE) + 14, 'Prueba de prórroga autorizada.');
          pkg_b2_gestion_incidencias.cerrar_incidencia(
@@ -438,7 +441,7 @@ BEGIN
          SELECT estado, severidad INTO v_estado, v_severidad
            FROM incidencia
           WHERE numero_reporte = v_numero;
-         IF v_estado <> 'resuelta' OR v_severidad <> 'alta' THEN
+         IF v_estado <> 'resuelta' OR v_severidad <> 'crítica' THEN
            RAISE_APPLICATION_ERROR(-20999, 'No se completó el flujo de incidencia.');
          END IF;
        END;]');
@@ -476,6 +479,7 @@ END;
 
 -- ======================= 4. GUÍA =======================
 CONNECT app_guia/&clave_demo@&dsn
+SET SERVEROUTPUT ON SIZE UNLIMITED
 ALTER SESSION SET CURRENT_SCHEMA = rutas;
 PROMPT === APP_GUIA (rol_guia) ===
 

@@ -373,7 +373,7 @@ BEGIN
     fecha_estimada_resolucion, id_elemento_afectable, id_reportante,
     verificador_rif_institucion, verificador_nombre_funcionario
   ) VALUES (
-    'activa', 'alta',
+    'activa', 'crítica',
     'Cierre preventivo por trabajos de mantenimiento en Calle Oeste 2.',
     TRUNC(SYSDATE) - 2, TRUNC(SYSDATE) + 3, 2202, 3008,
     'G-20001234-1', 'Carlos Eduardo Mendoza'

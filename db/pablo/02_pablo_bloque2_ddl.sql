@@ -361,7 +361,6 @@ CREATE INDEX ix_recorrido_ruta ON recorrido_realizado
 CREATE INDEX ix_pasa_hito ON pasa_por
   (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito);
 CREATE INDEX ix_via_municipio ON via (nombre_estado, nombre_municipio);
-CREATE INDEX ix_tramo_elemento ON tramo_de_via (id_elemento_afectable);
 CREATE INDEX ix_conecta_parada ON conecta (codigo_oficial);
 CREATE INDEX ix_cercana_hito ON cercana_a
   (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito);

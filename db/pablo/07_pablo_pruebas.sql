@@ -8,6 +8,7 @@
 -- =====================================================================
 SET SERVEROUTPUT ON SIZE UNLIMITED
 SET DEFINE OFF
+WHENEVER SQLERROR EXIT SQL.SQLCODE
 
 DECLARE
   v_ok  PLS_INTEGER := 0;
@@ -155,6 +156,17 @@ BEGIN
          v_rif         funcionario_publico.rif_institucion%TYPE;
          v_funcionario funcionario_publico.nombre_funcionario%TYPE;
        BEGIN
+         INSERT INTO elemento_afectable (id_elemento_afectable)
+         VALUES (NULL)
+         RETURNING id_elemento_afectable INTO v_id_elemento;
+
+         UPDATE hito
+            SET id_elemento_afectable = v_id_elemento
+          WHERE nombre_estado = 'Distrito Capital'
+            AND nombre_municipio = 'Libertador'
+            AND nombre_parroquia = 'Catedral'
+            AND nombre_hito LIKE 'Plaza%';
+
          SELECT id_elemento_afectable INTO v_id_elemento
            FROM hito
           WHERE nombre_estado = 'Distrito Capital'
