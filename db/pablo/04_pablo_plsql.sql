@@ -829,6 +829,20 @@ CREATE OR REPLACE PACKAGE pkg_b2_rutas AS
     p_nombre          IN ruta.nombre_ruta%TYPE,
     p_codigo_licencia IN acompana.codigo_licencia%TYPE,
     p_rtn             IN acompana.rtn%TYPE);
+  PROCEDURE agregar_via(
+    p_estado        IN ruta.nombre_estado%TYPE,
+    p_municipio     IN ruta.nombre_municipio%TYPE,
+    p_nombre        IN ruta.nombre_ruta%TYPE,
+    p_via_estado    IN via.nombre_estado%TYPE,
+    p_via_municipio IN via.nombre_municipio%TYPE,
+    p_via_nombre    IN via.nombre_via%TYPE);
+  PROCEDURE quitar_via(
+    p_estado        IN ruta.nombre_estado%TYPE,
+    p_municipio     IN ruta.nombre_municipio%TYPE,
+    p_nombre        IN ruta.nombre_ruta%TYPE,
+    p_via_estado    IN via.nombre_estado%TYPE,
+    p_via_municipio IN via.nombre_municipio%TYPE,
+    p_via_nombre    IN via.nombre_via%TYPE);
   PROCEDURE eliminar_ruta_dinamica(
     p_estado    IN ruta.nombre_estado%TYPE,
     p_municipio IN ruta.nombre_municipio%TYPE,
@@ -855,14 +869,19 @@ CREATE OR REPLACE PACKAGE BODY pkg_b2_rutas AS
     p_tipo_documento   IN ruta_dinamica.tipo_documento%TYPE,
     p_numero_documento IN ruta_dinamica.numero_documento%TYPE,
     p_puntos           IN VARCHAR2) IS
+    v_id_obj ruta.id_objeto_evaluable%TYPE;
   BEGIN
     SAVEPOINT b2_crear_ruta;
+    INSERT INTO objeto_evaluable (id_objeto_evaluable)
+    VALUES (NULL)
+    RETURNING id_objeto_evaluable INTO v_id_obj;
+
     INSERT INTO ruta (
       nombre_estado, nombre_municipio, nombre_ruta, duracion_estimada,
-      mejor_horario_inicio, nivel_dificultad
+      mejor_horario_inicio, nivel_dificultad, id_objeto_evaluable
     ) VALUES (
       p_estado, p_municipio, p_nombre, p_duracion,
-      p_horario_inicio, p_dificultad
+      p_horario_inicio, p_dificultad, v_id_obj
     );
 
     INSERT INTO ruta_dinamica (
@@ -1061,20 +1080,81 @@ CREATE OR REPLACE PACKAGE BODY pkg_b2_rutas AS
     END IF;
   END retirar_guia;
 
+  PROCEDURE agregar_via(
+    p_estado        IN ruta.nombre_estado%TYPE,
+    p_municipio     IN ruta.nombre_municipio%TYPE,
+    p_nombre        IN ruta.nombre_ruta%TYPE,
+    p_via_estado    IN via.nombre_estado%TYPE,
+    p_via_municipio IN via.nombre_municipio%TYPE,
+    p_via_nombre    IN via.nombre_via%TYPE) IS
+    v_existe PLS_INTEGER;
+  BEGIN
+    SELECT 1 INTO v_existe
+      FROM ruta_dinamica
+     WHERE nombre_estado = p_estado
+       AND nombre_municipio = p_municipio
+       AND nombre_ruta = p_nombre
+     FOR UPDATE;
+
+    INSERT INTO se_despliega (
+      ruta_nombre_estado, ruta_nombre_municipio, ruta_nombre_ruta,
+      via_nombre_estado, via_nombre_municipio, via_nombre_via
+    ) VALUES (
+      p_estado, p_municipio, p_nombre,
+      p_via_estado, p_via_municipio, p_via_nombre
+    );
+  EXCEPTION
+    WHEN NO_DATA_FOUND THEN
+      RAISE_APPLICATION_ERROR(-20001,
+        'La ruta dinámica indicada no existe.');
+  END agregar_via;
+
+  PROCEDURE quitar_via(
+    p_estado        IN ruta.nombre_estado%TYPE,
+    p_municipio     IN ruta.nombre_municipio%TYPE,
+    p_nombre        IN ruta.nombre_ruta%TYPE,
+    p_via_estado    IN via.nombre_estado%TYPE,
+    p_via_municipio IN via.nombre_municipio%TYPE,
+    p_via_nombre    IN via.nombre_via%TYPE) IS
+  BEGIN
+    DELETE FROM se_despliega s
+     WHERE s.ruta_nombre_estado = p_estado
+       AND s.ruta_nombre_municipio = p_municipio
+       AND s.ruta_nombre_ruta = p_nombre
+       AND s.via_nombre_estado = p_via_estado
+       AND s.via_nombre_municipio = p_via_municipio
+       AND s.via_nombre_via = p_via_nombre
+       AND EXISTS (
+         SELECT 1
+           FROM ruta_dinamica d
+          WHERE d.nombre_estado = s.ruta_nombre_estado
+            AND d.nombre_municipio = s.ruta_nombre_municipio
+            AND d.nombre_ruta = s.ruta_nombre_ruta
+       );
+    IF SQL%ROWCOUNT = 0 THEN
+      RAISE_APPLICATION_ERROR(-20001,
+        'El despliegue sobre esa vía en la ruta dinámica no existe.');
+    END IF;
+  END quitar_via;
+
   PROCEDURE eliminar_ruta_dinamica(
     p_estado    IN ruta.nombre_estado%TYPE,
     p_municipio IN ruta.nombre_municipio%TYPE,
     p_nombre    IN ruta.nombre_ruta%TYPE) IS
-    v_existe PLS_INTEGER;
+    v_id_obj       ruta.id_objeto_evaluable%TYPE;
     v_dependencias PLS_INTEGER;
   BEGIN
     SAVEPOINT b2_eliminar_ruta;
     BEGIN
-      SELECT 1 INTO v_existe
-        FROM ruta_dinamica
-       WHERE nombre_estado = p_estado
-         AND nombre_municipio = p_municipio
-         AND nombre_ruta = p_nombre
+      SELECT r.id_objeto_evaluable INTO v_id_obj
+        FROM ruta r
+        JOIN ruta_dinamica d
+          ON d.nombre_estado = r.nombre_estado
+         AND d.nombre_municipio = r.nombre_municipio
+         AND d.nombre_ruta = r.nombre_ruta
+       WHERE r.nombre_estado = p_estado
+         AND r.nombre_municipio = p_municipio
+         AND r.nombre_ruta = p_nombre
        FOR UPDATE;
     EXCEPTION
       WHEN NO_DATA_FOUND THEN
@@ -1083,23 +1163,25 @@ CREATE OR REPLACE PACKAGE BODY pkg_b2_rutas AS
     END;
 
     SELECT
-      (SELECT COUNT(*) FROM se_despliega
-        WHERE ruta_nombre_estado = p_estado
-          AND ruta_nombre_municipio = p_municipio
-          AND ruta_nombre_ruta = p_nombre)
-      + (SELECT COUNT(*) FROM acompana
-          WHERE nombre_estado = p_estado
-            AND nombre_municipio = p_municipio
-            AND nombre_ruta = p_nombre)
+      (SELECT COUNT(*) FROM acompana
+        WHERE nombre_estado = p_estado
+          AND nombre_municipio = p_municipio
+          AND nombre_ruta = p_nombre)
       + (SELECT COUNT(*) FROM recorrido_realizado
           WHERE nombre_estado = p_estado
             AND nombre_municipio = p_municipio
             AND nombre_ruta = p_nombre)
+      + (SELECT COUNT(*) FROM experiencia_promocional
+          WHERE nombre_estado = p_estado
+            AND nombre_municipio = p_municipio
+            AND nombre_ruta = p_nombre)
+      + (SELECT COUNT(*) FROM evaluacion
+          WHERE id_objeto_evaluable = v_id_obj)
       INTO v_dependencias
       FROM dual;
     IF v_dependencias > 0 THEN
       RAISE_APPLICATION_ERROR(-20001,
-        'No se puede eliminar la ruta dinámica porque tiene despliegues, guías o recorridos asociados.');
+        'No se puede eliminar la ruta dinámica porque tiene guías, recorridos, experiencias o evaluaciones asociadas.');
     END IF;
 
     g_operacion_controlada := TRUE;
@@ -1107,6 +1189,10 @@ CREATE OR REPLACE PACKAGE BODY pkg_b2_rutas AS
      WHERE nombre_estado = p_estado
        AND nombre_municipio = p_municipio
        AND nombre_ruta = p_nombre;
+    DELETE FROM se_despliega
+     WHERE ruta_nombre_estado = p_estado
+       AND ruta_nombre_municipio = p_municipio
+       AND ruta_nombre_ruta = p_nombre;
     DELETE FROM tematiza
      WHERE nombre_estado = p_estado
        AND nombre_municipio = p_municipio
@@ -1124,6 +1210,10 @@ CREATE OR REPLACE PACKAGE BODY pkg_b2_rutas AS
      WHERE nombre_estado = p_estado
        AND nombre_municipio = p_municipio
        AND nombre_ruta = p_nombre;
+    IF v_id_obj IS NOT NULL THEN
+      DELETE FROM objeto_evaluable
+       WHERE id_objeto_evaluable = v_id_obj;
+    END IF;
   EXCEPTION
     WHEN OTHERS THEN
       g_operacion_controlada := FALSE;
@@ -1542,10 +1632,12 @@ COMPOUND TRIGGER
 
   AFTER STATEMENT IS
   BEGIN
-    FOR i IN 1 .. g_claves.COUNT LOOP
-      pkg_b2_integridad.validar_despliegue(
-        g_claves(i).estado, g_claves(i).municipio, g_claves(i).nombre);
-    END LOOP;
+    IF NOT pkg_b2_rutas.operacion_controlada THEN
+      FOR i IN 1 .. g_claves.COUNT LOOP
+        pkg_b2_integridad.validar_despliegue(
+          g_claves(i).estado, g_claves(i).municipio, g_claves(i).nombre);
+      END LOOP;
+    END IF;
   END AFTER STATEMENT;
 END trg_se_despliega_rr35;
 /
@@ -1814,6 +1906,17 @@ CREATE OR REPLACE TRIGGER trg_incidencia_rr19
 BEFORE INSERT OR UPDATE ON incidencia
 FOR EACH ROW
 BEGIN
+  IF INSERTING AND SYS_CONTEXT('USERENV', 'SESSION_USER') IN ('APP_VISITANTE', 'APP_GUIA') THEN
+    IF :NEW.estado <> 'preliminar'
+       OR :NEW.verificador_rif_institucion IS NOT NULL
+       OR :NEW.verificador_nombre_funcionario IS NOT NULL
+       OR :NEW.cerrador_rif_institucion IS NOT NULL
+       OR :NEW.cerrador_nombre_funcionario IS NOT NULL THEN
+      RAISE_APPLICATION_ERROR(-20019,
+        'RR-19: visitantes y guías solo pueden registrar reportes en estado preliminar sin verificación ni cierre.');
+    END IF;
+  END IF;
+
   pkg_b2_integridad.validar_incidencia(
     :NEW.numero_reporte,
     :NEW.estado,

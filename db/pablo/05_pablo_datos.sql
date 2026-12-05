@@ -24,6 +24,8 @@ SET SERVEROUTPUT ON
 DECLARE
   v_count         PLS_INTEGER;
   v_num_prorroga  incidencia.numero_reporte%TYPE;
+  v_obj_fija      objeto_evaluable.id_objeto_evaluable%TYPE;
+  v_obj_dinamica  objeto_evaluable.id_objeto_evaluable%TYPE;
   v_inicio_fijo   recorrido_realizado.fecha_hora_inicio%TYPE :=
     TRUNC(SYSDATE) - 2 + 9 / 24;
   v_inicio_dinamico recorrido_realizado.fecha_hora_inicio%TYPE :=
@@ -231,21 +233,29 @@ BEGIN
   SELECT 1 FROM dual;
 
   -- ---------- 5. Rutas fijas y dinámicas ----------
-  INSERT INTO ruta (
-    nombre_estado, nombre_municipio, nombre_ruta, duracion_estimada,
-    mejor_horario_inicio, nivel_dificultad
-  ) VALUES (
-    'Distrito Capital', 'Libertador', 'Casco Histórico', 2.50,
-    '08:00', 'baja'
-  );
-  INSERT INTO ruta_fija VALUES ('Distrito Capital', 'Libertador', 'Casco Histórico');
+  INSERT INTO objeto_evaluable (id_objeto_evaluable)
+  VALUES (NULL)
+  RETURNING id_objeto_evaluable INTO v_obj_fija;
 
   INSERT INTO ruta (
     nombre_estado, nombre_municipio, nombre_ruta, duracion_estimada,
-    mejor_horario_inicio, nivel_dificultad
+    mejor_horario_inicio, nivel_dificultad, id_objeto_evaluable
+  ) VALUES (
+    'Distrito Capital', 'Libertador', 'Casco Histórico', 2.50,
+    '08:00', 'baja', v_obj_fija
+  );
+  INSERT INTO ruta_fija VALUES ('Distrito Capital', 'Libertador', 'Casco Histórico');
+
+  INSERT INTO objeto_evaluable (id_objeto_evaluable)
+  VALUES (NULL)
+  RETURNING id_objeto_evaluable INTO v_obj_dinamica;
+
+  INSERT INTO ruta (
+    nombre_estado, nombre_municipio, nombre_ruta, duracion_estimada,
+    mejor_horario_inicio, nivel_dificultad, id_objeto_evaluable
   ) VALUES (
     'Distrito Capital', 'Libertador', 'Ruta Centro Accesible', 1.75,
-    '09:00', 'baja'
+    '09:00', 'baja', v_obj_dinamica
   );
   INSERT INTO ruta_dinamica VALUES (
     'Distrito Capital', 'Libertador', 'Ruta Centro Accesible',

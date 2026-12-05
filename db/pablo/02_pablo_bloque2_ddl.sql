@@ -112,7 +112,8 @@ CREATE TABLE compone (
   orden             NUMBER(5)     NOT NULL,
   CONSTRAINT pk_compone PRIMARY KEY
     (nombre_estado, nombre_municipio, nombre_ruta, id_punto_de_ruta),
-  CONSTRAINT uk_compone_orden UNIQUE (nombre_estado, nombre_municipio, nombre_ruta, orden),
+  CONSTRAINT uk_compone_orden UNIQUE (nombre_estado, nombre_municipio, nombre_ruta, orden)
+    DEFERRABLE INITIALLY DEFERRED,
   CONSTRAINT fk_compone_ruta FOREIGN KEY (nombre_estado, nombre_municipio, nombre_ruta)
     REFERENCES ruta (nombre_estado, nombre_municipio, nombre_ruta),
   CONSTRAINT fk_compone_punto FOREIGN KEY (id_punto_de_ruta)
@@ -327,7 +328,7 @@ CREATE TABLE incidencia (
   CONSTRAINT ck_incidencia_estado CHECK (estado IN ('preliminar','activa','resuelta')),
   CONSTRAINT ck_incidencia_severidad CHECK (severidad IN ('baja','media','crítica')),
   CONSTRAINT ck_incidencia_fechas CHECK (
-    fecha_estimada_resolucion >= fecha_hora_deteccion
+    TRUNC(fecha_estimada_resolucion) >= TRUNC(fecha_hora_deteccion)
   ),
   CONSTRAINT ck_inc_verificador_nulos CHECK (
     (verificador_rif_institucion IS NULL AND verificador_nombre_funcionario IS NULL) OR

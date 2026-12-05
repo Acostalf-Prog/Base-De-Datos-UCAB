@@ -309,6 +309,23 @@ BEGIN
            v_numero, 'media', 'G-20001234-1', 'Carlos Eduardo Mendoza');
        END;]');
 
+  probar_valida('reordenamiento directo de puntos en una ruta (clave diferible)',
+    q'[UPDATE compone
+          SET orden = CASE orden WHEN 1 THEN 2 WHEN 2 THEN 1 ELSE orden END
+        WHERE nombre_estado = 'Distrito Capital'
+          AND nombre_municipio = 'Libertador'
+          AND nombre_ruta = 'Casco Histórico'
+          AND orden IN (1, 2)]');
+
+  probar_valida('incidencia con detección con hora y fecha estimada el mismo día (RR-18)',
+    q'[INSERT INTO incidencia (
+         estado, severidad, narrativa, fecha_hora_deteccion,
+         fecha_estimada_resolucion, id_elemento_afectable, id_reportante
+       ) VALUES (
+         'preliminar', 'baja', 'Prueba fecha mismo día con hora.',
+         TRUNC(SYSDATE) + 12/24, TRUNC(SYSDATE), 2201, 3005
+       )]');
+
   probar_valida('auditoría del Bloque 2 sin violaciones',
     q'[BEGIN pkg_b2_integridad.validar_bloque; END;]');
 

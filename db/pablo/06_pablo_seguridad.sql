@@ -22,32 +22,33 @@ SET FEEDBACK ON
 CREATE ROLE IF NOT EXISTS rol_visitante;
 CREATE ROLE IF NOT EXISTS rol_institucion;
 CREATE ROLE IF NOT EXISTS rol_ente_turismo;
+CREATE ROLE IF NOT EXISTS rol_comercio;
 CREATE ROLE IF NOT EXISTS rol_guia;
 
-GRANT CREATE SESSION TO rol_visitante, rol_institucion, rol_ente_turismo;
+GRANT CREATE SESSION TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
 
 -- ---------- 2. Consulta de los objetos del Bloque 2 ----------
-GRANT SELECT ON rutas.elemento_afectable         TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.punto_de_ruta              TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.ruta                       TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.ruta_fija                  TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.ruta_dinamica              TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.ruta_din_pref_transporte   TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.tematiza                   TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.compone                    TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.acompana                   TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.recorrido_realizado        TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.pasa_por                   TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.via                        TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.se_despliega               TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.via_modo_recorrido         TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.tramo_de_via               TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.parada_de_transporte       TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.parada_equipamiento        TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.conecta                    TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.cercana_a                  TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.incidencia                 TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
-GRANT SELECT ON rutas.incidencia_prorroga        TO rol_visitante, rol_institucion, rol_ente_turismo, rol_guia;
+GRANT SELECT ON rutas.elemento_afectable         TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.punto_de_ruta              TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.ruta                       TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.ruta_fija                  TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.ruta_dinamica              TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.ruta_din_pref_transporte   TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.tematiza                   TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.compone                    TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.acompana                   TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.recorrido_realizado        TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.pasa_por                   TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.via                        TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.se_despliega               TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.via_modo_recorrido         TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.tramo_de_via               TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.parada_de_transporte       TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.parada_equipamiento        TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.conecta                    TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.cercana_a                  TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.incidencia                 TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
+GRANT SELECT ON rutas.incidencia_prorroga        TO rol_visitante, rol_institucion, rol_ente_turismo, rol_comercio, rol_guia;
 
 GRANT SELECT ON rutas.v_b2_violaciones TO rol_institucion, rol_ente_turismo;
 

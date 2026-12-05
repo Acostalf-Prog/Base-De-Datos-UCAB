@@ -109,6 +109,15 @@ BEGIN
            'Distrito Capital', 'Libertador', 'Prueba seguridad Pablo', 'G-0231', 'RTN-04512');
          pkg_b2_rutas.retirar_guia(
            'Distrito Capital', 'Libertador', 'Prueba seguridad Pablo', 'G-0231', 'RTN-04512');
+         pkg_b2_rutas.agregar_via(
+           'Distrito Capital', 'Libertador', 'Prueba seguridad Pablo',
+           'Distrito Capital', 'Libertador', 'Avenida Universidad');
+         pkg_b2_rutas.agregar_via(
+           'Distrito Capital', 'Libertador', 'Prueba seguridad Pablo',
+           'Distrito Capital', 'Libertador', 'Avenida Urdaneta');
+         pkg_b2_rutas.quitar_via(
+           'Distrito Capital', 'Libertador', 'Prueba seguridad Pablo',
+           'Distrito Capital', 'Libertador', 'Avenida Urdaneta');
          pkg_b2_rutas.eliminar_ruta_dinamica(
            'Distrito Capital', 'Libertador', 'Prueba seguridad Pablo');
 
@@ -160,6 +169,16 @@ BEGIN
            'Distrito Capital', 'Libertador', 'Casco Histórico',
            1.5, '10:00', 'media');
        END;]', -20001);
+  negar('reportar una incidencia ya activa desde visitante',
+    q'[INSERT INTO incidencia (
+         estado, severidad, narrativa, fecha_hora_deteccion,
+         fecha_estimada_resolucion, id_elemento_afectable, id_reportante,
+         verificador_rif_institucion, verificador_nombre_funcionario
+       ) VALUES (
+         'activa', 'baja', 'Intento de autoverificación.',
+         TRUNC(SYSDATE), TRUNC(SYSDATE) + 5, 2201, 3005,
+         'G-20001234-1', 'Carlos Eduardo Mendoza'
+       )]', -20019);
   negar('invocar la lógica interna de integridad',
     q'[BEGIN pkg_b2_integridad.validar_parada('NO_EXISTE'); END;]');
 
@@ -412,7 +431,7 @@ BEGIN
          );
        END;]');
 
-  permitir('actualizar atributos de una ruta fija existente',
+  permitir('actualizar atributos y reordenar puntos de una ruta fija existente',
     q'[DECLARE v_filas PLS_INTEGER; BEGIN
          UPDATE ruta SET duracion_estimada = duracion_estimada
           WHERE nombre_estado = 'Distrito Capital'
@@ -420,6 +439,12 @@ BEGIN
             AND nombre_ruta = 'Casco Histórico';
          v_filas := SQL%ROWCOUNT;
          IF v_filas <> 1 THEN RAISE_APPLICATION_ERROR(-20999, 'Falta la ruta fija.'); END IF;
+         UPDATE compone
+            SET orden = CASE orden WHEN 1 THEN 2 WHEN 2 THEN 1 ELSE orden END
+          WHERE nombre_estado = 'Distrito Capital'
+            AND nombre_municipio = 'Libertador'
+            AND nombre_ruta = 'Casco Histórico'
+            AND orden IN (1, 2);
        END;]');
   permitir('verificar, prorrogar y cerrar una incidencia',
     q'[DECLARE
@@ -467,6 +492,16 @@ BEGIN
        END;]', -20001);
   negar('reportar incidencias como ente de turismo',
     q'[INSERT INTO incidencia (numero_reporte) VALUES (-1)]');
+  negar('reportar una incidencia ya activa desde visitante',
+    q'[INSERT INTO incidencia (
+         estado, severidad, narrativa, fecha_hora_deteccion,
+         fecha_estimada_resolucion, id_elemento_afectable, id_reportante,
+         verificador_rif_institucion, verificador_nombre_funcionario
+       ) VALUES (
+         'activa', 'baja', 'Intento de autoverificación.',
+         TRUNC(SYSDATE), TRUNC(SYSDATE) + 5, 2201, 3005,
+         'G-20001234-1', 'Carlos Eduardo Mendoza'
+       )]', -20019);
   negar('invocar la lógica interna de integridad',
     q'[BEGIN pkg_b2_integridad.validar_parada('NO_EXISTE'); END;]');
 
