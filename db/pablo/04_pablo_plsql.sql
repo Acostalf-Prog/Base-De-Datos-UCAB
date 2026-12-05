@@ -22,6 +22,10 @@ CREATE OR REPLACE PACKAGE pkg_b2_integridad AS
     p_estado    IN ruta.nombre_estado%TYPE,
     p_municipio IN ruta.nombre_municipio%TYPE,
     p_ruta      IN ruta.nombre_ruta%TYPE);
+  PROCEDURE validar_acceso_tipo_ruta(
+    p_estado    IN ruta.nombre_estado%TYPE,
+    p_municipio IN ruta.nombre_municipio%TYPE,
+    p_ruta      IN ruta.nombre_ruta%TYPE);
   PROCEDURE validar_tramos(
     p_estado    IN via.nombre_estado%TYPE,
     p_municipio IN via.nombre_municipio%TYPE,
@@ -55,6 +59,7 @@ CREATE OR REPLACE PACKAGE pkg_b2_integridad AS
     p_justificacion        IN incidencia_prorroga.justificacion%TYPE);
   PROCEDURE verificar_incidencia(
     p_numero_reporte     IN incidencia.numero_reporte%TYPE,
+    p_severidad          IN incidencia.severidad%TYPE,
     p_rif_institucion    IN incidencia.verificador_rif_institucion%TYPE,
     p_nombre_funcionario IN incidencia.verificador_nombre_funcionario%TYPE);
   PROCEDURE cerrar_incidencia(
@@ -350,6 +355,45 @@ CREATE OR REPLACE PACKAGE BODY pkg_b2_integridad AS
     END IF;
   END validar_tipo_ruta;
 
+  PROCEDURE validar_acceso_tipo_ruta(
+    p_estado    IN ruta.nombre_estado%TYPE,
+    p_municipio IN ruta.nombre_municipio%TYPE,
+    p_ruta      IN ruta.nombre_ruta%TYPE) IS
+    v_tipo_esperado VARCHAR2(10);
+    v_existe        PLS_INTEGER;
+    v_usuario       VARCHAR2(30) := SYS_CONTEXT('USERENV', 'SESSION_USER');
+  BEGIN
+    IF v_usuario = 'RUTAS' THEN
+      RETURN;
+    ELSIF v_usuario = 'APP_ENTE' THEN
+      v_tipo_esperado := 'FIJA';
+    ELSIF v_usuario = 'APP_VISITANTE' THEN
+      v_tipo_esperado := 'DINAMICA';
+    ELSE
+      RAISE_APPLICATION_ERROR(-20001,
+        'La cuenta no puede administrar rutas.');
+    END IF;
+
+    IF v_tipo_esperado = 'FIJA' THEN
+      SELECT COUNT(*) INTO v_existe
+        FROM ruta_fija
+       WHERE nombre_estado = p_estado
+         AND nombre_municipio = p_municipio
+         AND nombre_ruta = p_ruta;
+    ELSE
+      SELECT COUNT(*) INTO v_existe
+        FROM ruta_dinamica
+       WHERE nombre_estado = p_estado
+         AND nombre_municipio = p_municipio
+         AND nombre_ruta = p_ruta;
+    END IF;
+
+    IF v_existe = 0 THEN
+      RAISE_APPLICATION_ERROR(-20001,
+        'La ruta no pertenece al tipo administrado por esta cuenta.');
+    END IF;
+  END validar_acceso_tipo_ruta;
+
   PROCEDURE validar_tramos(
     p_estado    IN via.nombre_estado%TYPE,
     p_municipio IN via.nombre_municipio%TYPE,
@@ -638,11 +682,13 @@ CREATE OR REPLACE PACKAGE BODY pkg_b2_integridad AS
 
   PROCEDURE verificar_incidencia(
     p_numero_reporte     IN incidencia.numero_reporte%TYPE,
+    p_severidad          IN incidencia.severidad%TYPE,
     p_rif_institucion    IN incidencia.verificador_rif_institucion%TYPE,
     p_nombre_funcionario IN incidencia.verificador_nombre_funcionario%TYPE) IS
   BEGIN
     UPDATE incidencia
        SET estado = 'activa',
+           severidad = p_severidad,
            verificador_rif_institucion = p_rif_institucion,
            verificador_nombre_funcionario = p_nombre_funcionario
      WHERE numero_reporte = p_numero_reporte
@@ -687,6 +733,728 @@ END pkg_b2_integridad;
 /
 SHOW ERRORS PACKAGE BODY pkg_b2_integridad
 
+CREATE OR REPLACE PACKAGE pkg_b2_gestion_incidencias AS
+  PROCEDURE prorrogar_incidencia(
+    p_numero_reporte       IN incidencia.numero_reporte%TYPE,
+    p_nueva_fecha_estimada IN incidencia_prorroga.nueva_fecha_estimada%TYPE,
+    p_justificacion        IN incidencia_prorroga.justificacion%TYPE);
+  PROCEDURE verificar_incidencia(
+    p_numero_reporte     IN incidencia.numero_reporte%TYPE,
+    p_severidad          IN incidencia.severidad%TYPE,
+    p_rif_institucion    IN incidencia.verificador_rif_institucion%TYPE,
+    p_nombre_funcionario IN incidencia.verificador_nombre_funcionario%TYPE);
+  PROCEDURE cerrar_incidencia(
+    p_numero_reporte     IN incidencia.numero_reporte%TYPE,
+    p_rif_institucion    IN incidencia.cerrador_rif_institucion%TYPE,
+    p_nombre_funcionario IN incidencia.cerrador_nombre_funcionario%TYPE);
+END pkg_b2_gestion_incidencias;
+/
+SHOW ERRORS PACKAGE pkg_b2_gestion_incidencias
+
+CREATE OR REPLACE PACKAGE BODY pkg_b2_gestion_incidencias AS
+  PROCEDURE prorrogar_incidencia(
+    p_numero_reporte       IN incidencia.numero_reporte%TYPE,
+    p_nueva_fecha_estimada IN incidencia_prorroga.nueva_fecha_estimada%TYPE,
+    p_justificacion        IN incidencia_prorroga.justificacion%TYPE) IS
+  BEGIN
+    pkg_b2_integridad.prorrogar_incidencia(
+      p_numero_reporte, p_nueva_fecha_estimada, p_justificacion);
+  END prorrogar_incidencia;
+
+  PROCEDURE verificar_incidencia(
+    p_numero_reporte     IN incidencia.numero_reporte%TYPE,
+    p_severidad          IN incidencia.severidad%TYPE,
+    p_rif_institucion    IN incidencia.verificador_rif_institucion%TYPE,
+    p_nombre_funcionario IN incidencia.verificador_nombre_funcionario%TYPE) IS
+  BEGIN
+    pkg_b2_integridad.verificar_incidencia(
+      p_numero_reporte, p_severidad, p_rif_institucion, p_nombre_funcionario);
+  END verificar_incidencia;
+
+  PROCEDURE cerrar_incidencia(
+    p_numero_reporte     IN incidencia.numero_reporte%TYPE,
+    p_rif_institucion    IN incidencia.cerrador_rif_institucion%TYPE,
+    p_nombre_funcionario IN incidencia.cerrador_nombre_funcionario%TYPE) IS
+  BEGIN
+    pkg_b2_integridad.cerrar_incidencia(
+      p_numero_reporte, p_rif_institucion, p_nombre_funcionario);
+  END cerrar_incidencia;
+END pkg_b2_gestion_incidencias;
+/
+SHOW ERRORS PACKAGE BODY pkg_b2_gestion_incidencias
+
+CREATE OR REPLACE PACKAGE pkg_b2_rutas AS
+  FUNCTION operacion_controlada RETURN BOOLEAN;
+  PROCEDURE crear_ruta_dinamica(
+    p_estado          IN ruta.nombre_estado%TYPE,
+    p_municipio       IN ruta.nombre_municipio%TYPE,
+    p_nombre          IN ruta.nombre_ruta%TYPE,
+    p_duracion        IN ruta.duracion_estimada%TYPE,
+    p_horario_inicio  IN ruta.mejor_horario_inicio%TYPE,
+    p_dificultad      IN ruta.nivel_dificultad%TYPE,
+    p_tipo_documento  IN ruta_dinamica.tipo_documento%TYPE,
+    p_numero_documento IN ruta_dinamica.numero_documento%TYPE,
+    p_puntos          IN VARCHAR2);
+  PROCEDURE actualizar_ruta_dinamica(
+    p_estado         IN ruta.nombre_estado%TYPE,
+    p_municipio      IN ruta.nombre_municipio%TYPE,
+    p_nombre         IN ruta.nombre_ruta%TYPE,
+    p_duracion       IN ruta.duracion_estimada%TYPE,
+    p_horario_inicio IN ruta.mejor_horario_inicio%TYPE,
+    p_dificultad     IN ruta.nivel_dificultad%TYPE);
+  PROCEDURE reemplazar_composicion(
+    p_estado    IN ruta.nombre_estado%TYPE,
+    p_municipio IN ruta.nombre_municipio%TYPE,
+    p_nombre    IN ruta.nombre_ruta%TYPE,
+    p_puntos    IN VARCHAR2);
+  PROCEDURE agregar_categoria(
+    p_estado    IN ruta.nombre_estado%TYPE,
+    p_municipio IN ruta.nombre_municipio%TYPE,
+    p_nombre    IN ruta.nombre_ruta%TYPE,
+    p_categoria IN tematiza.nombre_categoria%TYPE);
+  PROCEDURE quitar_categoria(
+    p_estado    IN ruta.nombre_estado%TYPE,
+    p_municipio IN ruta.nombre_municipio%TYPE,
+    p_nombre    IN ruta.nombre_ruta%TYPE,
+    p_categoria IN tematiza.nombre_categoria%TYPE);
+  PROCEDURE agregar_guia(
+    p_estado          IN ruta.nombre_estado%TYPE,
+    p_municipio       IN ruta.nombre_municipio%TYPE,
+    p_nombre          IN ruta.nombre_ruta%TYPE,
+    p_codigo_licencia IN acompana.codigo_licencia%TYPE,
+    p_rtn             IN acompana.rtn%TYPE);
+  PROCEDURE retirar_guia(
+    p_estado          IN ruta.nombre_estado%TYPE,
+    p_municipio       IN ruta.nombre_municipio%TYPE,
+    p_nombre          IN ruta.nombre_ruta%TYPE,
+    p_codigo_licencia IN acompana.codigo_licencia%TYPE,
+    p_rtn             IN acompana.rtn%TYPE);
+  PROCEDURE eliminar_ruta_dinamica(
+    p_estado    IN ruta.nombre_estado%TYPE,
+    p_municipio IN ruta.nombre_municipio%TYPE,
+    p_nombre    IN ruta.nombre_ruta%TYPE);
+END pkg_b2_rutas;
+/
+SHOW ERRORS PACKAGE pkg_b2_rutas
+
+CREATE OR REPLACE PACKAGE BODY pkg_b2_rutas AS
+  g_operacion_controlada BOOLEAN := FALSE;
+
+  FUNCTION operacion_controlada RETURN BOOLEAN IS
+  BEGIN
+    RETURN g_operacion_controlada;
+  END operacion_controlada;
+
+  PROCEDURE crear_ruta_dinamica(
+    p_estado           IN ruta.nombre_estado%TYPE,
+    p_municipio        IN ruta.nombre_municipio%TYPE,
+    p_nombre           IN ruta.nombre_ruta%TYPE,
+    p_duracion         IN ruta.duracion_estimada%TYPE,
+    p_horario_inicio   IN ruta.mejor_horario_inicio%TYPE,
+    p_dificultad       IN ruta.nivel_dificultad%TYPE,
+    p_tipo_documento   IN ruta_dinamica.tipo_documento%TYPE,
+    p_numero_documento IN ruta_dinamica.numero_documento%TYPE,
+    p_puntos           IN VARCHAR2) IS
+  BEGIN
+    SAVEPOINT b2_crear_ruta;
+    INSERT INTO ruta (
+      nombre_estado, nombre_municipio, nombre_ruta, duracion_estimada,
+      mejor_horario_inicio, nivel_dificultad
+    ) VALUES (
+      p_estado, p_municipio, p_nombre, p_duracion,
+      p_horario_inicio, p_dificultad
+    );
+
+    INSERT INTO ruta_dinamica (
+      nombre_estado, nombre_municipio, nombre_ruta,
+      tipo_documento, numero_documento
+    ) VALUES (
+      p_estado, p_municipio, p_nombre,
+      p_tipo_documento, p_numero_documento
+    );
+
+    pkg_b2_integridad.registrar_composicion_ruta(
+      p_estado, p_municipio, p_nombre, p_puntos);
+  EXCEPTION
+    WHEN OTHERS THEN
+      ROLLBACK TO b2_crear_ruta;
+      RAISE;
+  END crear_ruta_dinamica;
+
+  PROCEDURE actualizar_ruta_dinamica(
+    p_estado         IN ruta.nombre_estado%TYPE,
+    p_municipio      IN ruta.nombre_municipio%TYPE,
+    p_nombre         IN ruta.nombre_ruta%TYPE,
+    p_duracion       IN ruta.duracion_estimada%TYPE,
+    p_horario_inicio IN ruta.mejor_horario_inicio%TYPE,
+    p_dificultad     IN ruta.nivel_dificultad%TYPE) IS
+  BEGIN
+    UPDATE ruta r
+       SET duracion_estimada = p_duracion,
+           mejor_horario_inicio = p_horario_inicio,
+           nivel_dificultad = p_dificultad
+     WHERE r.nombre_estado = p_estado
+       AND r.nombre_municipio = p_municipio
+       AND r.nombre_ruta = p_nombre
+       AND EXISTS (
+         SELECT 1
+           FROM ruta_dinamica d
+          WHERE d.nombre_estado = r.nombre_estado
+            AND d.nombre_municipio = r.nombre_municipio
+            AND d.nombre_ruta = r.nombre_ruta
+       );
+    IF SQL%ROWCOUNT = 0 THEN
+      RAISE_APPLICATION_ERROR(-20001,
+        'La ruta dinámica indicada no existe.');
+    END IF;
+  END actualizar_ruta_dinamica;
+
+  PROCEDURE reemplazar_composicion(
+    p_estado    IN ruta.nombre_estado%TYPE,
+    p_municipio IN ruta.nombre_municipio%TYPE,
+    p_nombre    IN ruta.nombre_ruta%TYPE,
+    p_puntos    IN VARCHAR2) IS
+    v_existe PLS_INTEGER;
+  BEGIN
+    SAVEPOINT b2_reemplazar_composicion;
+    IF p_puntos IS NULL OR NOT REGEXP_LIKE(p_puntos, '^[0-9]+(\|[0-9]+)*$') THEN
+      RAISE_APPLICATION_ERROR(-20001,
+        'Use una lista de IDs de puntos separados por |, por ejemplo 12|15|21.');
+    END IF;
+
+    BEGIN
+      SELECT 1 INTO v_existe
+        FROM ruta_dinamica
+       WHERE nombre_estado = p_estado
+         AND nombre_municipio = p_municipio
+         AND nombre_ruta = p_nombre
+       FOR UPDATE;
+    EXCEPTION
+      WHEN NO_DATA_FOUND THEN
+        RAISE_APPLICATION_ERROR(-20001,
+          'La ruta dinámica indicada no existe.');
+    END;
+
+    g_operacion_controlada := TRUE;
+    DELETE FROM compone
+     WHERE nombre_estado = p_estado
+       AND nombre_municipio = p_municipio
+       AND nombre_ruta = p_nombre;
+    INSERT INTO compone (
+      nombre_estado, nombre_municipio, nombre_ruta, id_punto_de_ruta, orden
+    )
+    SELECT p_estado,
+           p_municipio,
+           p_nombre,
+           TO_NUMBER(REGEXP_SUBSTR(p_puntos, '[^|]+', 1, LEVEL)),
+           LEVEL
+      FROM dual
+    CONNECT BY REGEXP_SUBSTR(p_puntos, '[^|]+', 1, LEVEL) IS NOT NULL;
+    g_operacion_controlada := FALSE;
+    pkg_b2_integridad.validar_compone(p_estado, p_municipio, p_nombre);
+  EXCEPTION
+    WHEN OTHERS THEN
+      g_operacion_controlada := FALSE;
+      ROLLBACK TO b2_reemplazar_composicion;
+      RAISE;
+  END reemplazar_composicion;
+
+  PROCEDURE agregar_categoria(
+    p_estado    IN ruta.nombre_estado%TYPE,
+    p_municipio IN ruta.nombre_municipio%TYPE,
+    p_nombre    IN ruta.nombre_ruta%TYPE,
+    p_categoria IN tematiza.nombre_categoria%TYPE) IS
+    v_existe PLS_INTEGER;
+  BEGIN
+    BEGIN
+      SELECT 1 INTO v_existe
+        FROM ruta_dinamica
+       WHERE nombre_estado = p_estado
+         AND nombre_municipio = p_municipio
+         AND nombre_ruta = p_nombre
+       FOR UPDATE;
+    EXCEPTION
+      WHEN NO_DATA_FOUND THEN
+        RAISE_APPLICATION_ERROR(-20001,
+          'La ruta dinámica indicada no existe.');
+    END;
+    INSERT INTO tematiza (
+      nombre_estado, nombre_municipio, nombre_ruta, nombre_categoria
+    ) VALUES (
+      p_estado, p_municipio, p_nombre, p_categoria
+    );
+  END agregar_categoria;
+
+  PROCEDURE quitar_categoria(
+    p_estado    IN ruta.nombre_estado%TYPE,
+    p_municipio IN ruta.nombre_municipio%TYPE,
+    p_nombre    IN ruta.nombre_ruta%TYPE,
+    p_categoria IN tematiza.nombre_categoria%TYPE) IS
+  BEGIN
+    DELETE FROM tematiza
+     WHERE nombre_estado = p_estado
+       AND nombre_municipio = p_municipio
+       AND nombre_ruta = p_nombre
+       AND nombre_categoria = p_categoria
+       AND EXISTS (
+         SELECT 1
+           FROM ruta_dinamica d
+          WHERE d.nombre_estado = tematiza.nombre_estado
+            AND d.nombre_municipio = tematiza.nombre_municipio
+            AND d.nombre_ruta = tematiza.nombre_ruta
+       );
+    IF SQL%ROWCOUNT = 0 THEN
+      RAISE_APPLICATION_ERROR(-20001,
+        'La categoría indicada no existe en la ruta dinámica.');
+    END IF;
+  END quitar_categoria;
+
+  PROCEDURE agregar_guia(
+    p_estado          IN ruta.nombre_estado%TYPE,
+    p_municipio       IN ruta.nombre_municipio%TYPE,
+    p_nombre          IN ruta.nombre_ruta%TYPE,
+    p_codigo_licencia IN acompana.codigo_licencia%TYPE,
+    p_rtn             IN acompana.rtn%TYPE) IS
+    v_existe PLS_INTEGER;
+  BEGIN
+    SELECT 1 INTO v_existe
+      FROM ruta_dinamica
+     WHERE nombre_estado = p_estado
+       AND nombre_municipio = p_municipio
+       AND nombre_ruta = p_nombre
+     FOR UPDATE;
+
+    INSERT INTO acompana (
+      nombre_estado, nombre_municipio, nombre_ruta, codigo_licencia, rtn
+    ) VALUES (
+      p_estado, p_municipio, p_nombre, p_codigo_licencia, p_rtn
+    );
+  EXCEPTION
+    WHEN NO_DATA_FOUND THEN
+      RAISE_APPLICATION_ERROR(-20001,
+        'La ruta dinámica indicada no existe.');
+  END agregar_guia;
+
+  PROCEDURE retirar_guia(
+    p_estado          IN ruta.nombre_estado%TYPE,
+    p_municipio       IN ruta.nombre_municipio%TYPE,
+    p_nombre          IN ruta.nombre_ruta%TYPE,
+    p_codigo_licencia IN acompana.codigo_licencia%TYPE,
+    p_rtn             IN acompana.rtn%TYPE) IS
+  BEGIN
+    DELETE FROM acompana a
+     WHERE a.nombre_estado = p_estado
+       AND a.nombre_municipio = p_municipio
+       AND a.nombre_ruta = p_nombre
+       AND a.codigo_licencia = p_codigo_licencia
+       AND a.rtn = p_rtn
+       AND EXISTS (
+         SELECT 1
+           FROM ruta_dinamica d
+          WHERE d.nombre_estado = a.nombre_estado
+            AND d.nombre_municipio = a.nombre_municipio
+            AND d.nombre_ruta = a.nombre_ruta
+       );
+    IF SQL%ROWCOUNT = 0 THEN
+      RAISE_APPLICATION_ERROR(-20001,
+        'La adscripción de guía en esa ruta dinámica no existe.');
+    END IF;
+  END retirar_guia;
+
+  PROCEDURE eliminar_ruta_dinamica(
+    p_estado    IN ruta.nombre_estado%TYPE,
+    p_municipio IN ruta.nombre_municipio%TYPE,
+    p_nombre    IN ruta.nombre_ruta%TYPE) IS
+    v_existe PLS_INTEGER;
+    v_dependencias PLS_INTEGER;
+  BEGIN
+    SAVEPOINT b2_eliminar_ruta;
+    BEGIN
+      SELECT 1 INTO v_existe
+        FROM ruta_dinamica
+       WHERE nombre_estado = p_estado
+         AND nombre_municipio = p_municipio
+         AND nombre_ruta = p_nombre
+       FOR UPDATE;
+    EXCEPTION
+      WHEN NO_DATA_FOUND THEN
+        RAISE_APPLICATION_ERROR(-20001,
+          'La ruta dinámica indicada no existe.');
+    END;
+
+    SELECT
+      (SELECT COUNT(*) FROM se_despliega
+        WHERE ruta_nombre_estado = p_estado
+          AND ruta_nombre_municipio = p_municipio
+          AND ruta_nombre_ruta = p_nombre)
+      + (SELECT COUNT(*) FROM acompana
+          WHERE nombre_estado = p_estado
+            AND nombre_municipio = p_municipio
+            AND nombre_ruta = p_nombre)
+      + (SELECT COUNT(*) FROM recorrido_realizado
+          WHERE nombre_estado = p_estado
+            AND nombre_municipio = p_municipio
+            AND nombre_ruta = p_nombre)
+      INTO v_dependencias
+      FROM dual;
+    IF v_dependencias > 0 THEN
+      RAISE_APPLICATION_ERROR(-20001,
+        'No se puede eliminar la ruta dinámica porque tiene despliegues, guías o recorridos asociados.');
+    END IF;
+
+    g_operacion_controlada := TRUE;
+    DELETE FROM ruta_din_pref_transporte
+     WHERE nombre_estado = p_estado
+       AND nombre_municipio = p_municipio
+       AND nombre_ruta = p_nombre;
+    DELETE FROM tematiza
+     WHERE nombre_estado = p_estado
+       AND nombre_municipio = p_municipio
+       AND nombre_ruta = p_nombre;
+    DELETE FROM compone
+     WHERE nombre_estado = p_estado
+       AND nombre_municipio = p_municipio
+       AND nombre_ruta = p_nombre;
+    DELETE FROM ruta_dinamica
+     WHERE nombre_estado = p_estado
+       AND nombre_municipio = p_municipio
+       AND nombre_ruta = p_nombre;
+    g_operacion_controlada := FALSE;
+    DELETE FROM ruta
+     WHERE nombre_estado = p_estado
+       AND nombre_municipio = p_municipio
+       AND nombre_ruta = p_nombre;
+  EXCEPTION
+    WHEN OTHERS THEN
+      g_operacion_controlada := FALSE;
+      ROLLBACK TO b2_eliminar_ruta;
+      RAISE;
+  END eliminar_ruta_dinamica;
+END pkg_b2_rutas;
+/
+SHOW ERRORS PACKAGE BODY pkg_b2_rutas
+
+CREATE OR REPLACE PACKAGE pkg_b2_infraestructura AS
+  FUNCTION eliminacion_via RETURN BOOLEAN;
+  FUNCTION eliminacion_tramo RETURN BOOLEAN;
+  FUNCTION eliminacion_parada RETURN BOOLEAN;
+  PROCEDURE crear_via(
+    p_estado           IN via.nombre_estado%TYPE,
+    p_municipio        IN via.nombre_municipio%TYPE,
+    p_nombre           IN via.nombre_via%TYPE,
+    p_tipo             IN via.tipo%TYPE,
+    p_condicion_terreno IN via.condicion_terreno%TYPE,
+    p_estado_via       IN via.estado%TYPE);
+  PROCEDURE crear_tramo(
+    p_estado       IN tramo_de_via.nombre_estado%TYPE,
+    p_municipio    IN tramo_de_via.nombre_municipio%TYPE,
+    p_nombre_via   IN tramo_de_via.nombre_via%TYPE,
+    p_numero_tramo IN tramo_de_via.numero_tramo%TYPE);
+  PROCEDURE crear_parada(
+    p_codigo_oficial                IN parada_de_transporte.codigo_oficial%TYPE,
+    p_nombre_parada                 IN parada_de_transporte.nombre_parada%TYPE,
+    p_modalidad                     IN parada_de_transporte.modalidad%TYPE,
+    p_nivel_accesibilidad           IN parada_de_transporte.nivel_accesibilidad%TYPE,
+    p_estado_disponibilidad         IN parada_de_transporte.estado_disponibilidad%TYPE,
+    p_tarifa_basica                 IN parada_de_transporte.tarifa_basica%TYPE,
+    p_frecuencia_paso               IN parada_de_transporte.frecuencia_paso%TYPE,
+    p_aforo_maximo                  IN parada_de_transporte.aforo_maximo%TYPE,
+    p_latitud                       IN parada_de_transporte.latitud%TYPE,
+    p_longitud                      IN parada_de_transporte.longitud%TYPE,
+    p_elevacion                     IN parada_de_transporte.elevacion%TYPE,
+    p_hora_apertura                 IN parada_de_transporte.hora_apertura_funcionamiento%TYPE,
+    p_hora_cierre                   IN parada_de_transporte.hora_cierre_funcionamiento%TYPE);
+  PROCEDURE eliminar_via(
+    p_estado    IN via.nombre_estado%TYPE,
+    p_municipio IN via.nombre_municipio%TYPE,
+    p_nombre    IN via.nombre_via%TYPE);
+  PROCEDURE eliminar_tramo(
+    p_estado    IN tramo_de_via.nombre_estado%TYPE,
+    p_municipio IN tramo_de_via.nombre_municipio%TYPE,
+    p_nombre_via IN tramo_de_via.nombre_via%TYPE,
+    p_numero_tramo IN tramo_de_via.numero_tramo%TYPE);
+  PROCEDURE eliminar_parada(
+    p_codigo IN parada_de_transporte.codigo_oficial%TYPE);
+END pkg_b2_infraestructura;
+/
+SHOW ERRORS PACKAGE pkg_b2_infraestructura
+
+CREATE OR REPLACE PACKAGE BODY pkg_b2_infraestructura AS
+  g_eliminando_via BOOLEAN := FALSE;
+  g_eliminando_tramo BOOLEAN := FALSE;
+  g_eliminando_parada BOOLEAN := FALSE;
+
+  FUNCTION eliminacion_via RETURN BOOLEAN IS
+  BEGIN
+    RETURN g_eliminando_via;
+  END eliminacion_via;
+
+  FUNCTION eliminacion_tramo RETURN BOOLEAN IS
+  BEGIN
+    RETURN g_eliminando_tramo;
+  END eliminacion_tramo;
+
+  FUNCTION eliminacion_parada RETURN BOOLEAN IS
+  BEGIN
+    RETURN g_eliminando_parada;
+  END eliminacion_parada;
+
+  PROCEDURE crear_via(
+    p_estado            IN via.nombre_estado%TYPE,
+    p_municipio         IN via.nombre_municipio%TYPE,
+    p_nombre            IN via.nombre_via%TYPE,
+    p_tipo              IN via.tipo%TYPE,
+    p_condicion_terreno IN via.condicion_terreno%TYPE,
+    p_estado_via        IN via.estado%TYPE) IS
+    v_id via.id_elemento_afectable%TYPE;
+  BEGIN
+    SAVEPOINT b2_crear_via;
+    INSERT INTO elemento_afectable (id_elemento_afectable)
+    VALUES (NULL)
+    RETURNING id_elemento_afectable INTO v_id;
+
+    INSERT INTO via (
+      nombre_estado, nombre_municipio, nombre_via, tipo,
+      condicion_terreno, estado, id_elemento_afectable
+    ) VALUES (
+      p_estado, p_municipio, p_nombre, p_tipo,
+      p_condicion_terreno, p_estado_via, v_id
+    );
+  EXCEPTION
+    WHEN OTHERS THEN
+      ROLLBACK TO b2_crear_via;
+      RAISE;
+  END crear_via;
+
+  PROCEDURE crear_tramo(
+    p_estado        IN tramo_de_via.nombre_estado%TYPE,
+    p_municipio     IN tramo_de_via.nombre_municipio%TYPE,
+    p_nombre_via    IN tramo_de_via.nombre_via%TYPE,
+    p_numero_tramo  IN tramo_de_via.numero_tramo%TYPE) IS
+    v_id tramo_de_via.id_elemento_afectable%TYPE;
+  BEGIN
+    SAVEPOINT b2_crear_tramo;
+    INSERT INTO elemento_afectable (id_elemento_afectable)
+    VALUES (NULL)
+    RETURNING id_elemento_afectable INTO v_id;
+
+    INSERT INTO tramo_de_via (
+      nombre_estado, nombre_municipio, nombre_via,
+      numero_tramo, id_elemento_afectable
+    ) VALUES (
+      p_estado, p_municipio, p_nombre_via, p_numero_tramo, v_id
+    );
+  EXCEPTION
+    WHEN OTHERS THEN
+      ROLLBACK TO b2_crear_tramo;
+      RAISE;
+  END crear_tramo;
+
+  PROCEDURE crear_parada(
+    p_codigo_oficial        IN parada_de_transporte.codigo_oficial%TYPE,
+    p_nombre_parada         IN parada_de_transporte.nombre_parada%TYPE,
+    p_modalidad             IN parada_de_transporte.modalidad%TYPE,
+    p_nivel_accesibilidad   IN parada_de_transporte.nivel_accesibilidad%TYPE,
+    p_estado_disponibilidad IN parada_de_transporte.estado_disponibilidad%TYPE,
+    p_tarifa_basica         IN parada_de_transporte.tarifa_basica%TYPE,
+    p_frecuencia_paso       IN parada_de_transporte.frecuencia_paso%TYPE,
+    p_aforo_maximo          IN parada_de_transporte.aforo_maximo%TYPE,
+    p_latitud               IN parada_de_transporte.latitud%TYPE,
+    p_longitud              IN parada_de_transporte.longitud%TYPE,
+    p_elevacion             IN parada_de_transporte.elevacion%TYPE,
+    p_hora_apertura         IN parada_de_transporte.hora_apertura_funcionamiento%TYPE,
+    p_hora_cierre           IN parada_de_transporte.hora_cierre_funcionamiento%TYPE) IS
+    v_punto parada_de_transporte.id_punto_de_ruta%TYPE;
+  BEGIN
+    SAVEPOINT b2_crear_parada;
+    INSERT INTO punto_de_ruta (id_punto_de_ruta)
+    VALUES (NULL)
+    RETURNING id_punto_de_ruta INTO v_punto;
+
+    INSERT INTO parada_de_transporte (
+      codigo_oficial, nombre_parada, modalidad, nivel_accesibilidad,
+      estado_disponibilidad, tarifa_basica, frecuencia_paso, aforo_maximo,
+      latitud, longitud, elevacion, hora_apertura_funcionamiento,
+      hora_cierre_funcionamiento, id_punto_de_ruta
+    ) VALUES (
+      p_codigo_oficial, p_nombre_parada, p_modalidad, p_nivel_accesibilidad,
+      p_estado_disponibilidad, p_tarifa_basica, p_frecuencia_paso, p_aforo_maximo,
+      p_latitud, p_longitud, p_elevacion, p_hora_apertura, p_hora_cierre, v_punto
+    );
+  EXCEPTION
+    WHEN OTHERS THEN
+      ROLLBACK TO b2_crear_parada;
+      RAISE;
+  END crear_parada;
+
+  PROCEDURE eliminar_tramo(
+    p_estado        IN tramo_de_via.nombre_estado%TYPE,
+    p_municipio     IN tramo_de_via.nombre_municipio%TYPE,
+    p_nombre_via    IN tramo_de_via.nombre_via%TYPE,
+    p_numero_tramo  IN tramo_de_via.numero_tramo%TYPE) IS
+    v_id elemento_afectable.id_elemento_afectable%TYPE;
+  BEGIN
+    SAVEPOINT b2_eliminar_tramo;
+    BEGIN
+      SELECT id_elemento_afectable INTO v_id
+        FROM tramo_de_via
+       WHERE nombre_estado = p_estado
+         AND nombre_municipio = p_municipio
+         AND nombre_via = p_nombre_via
+         AND numero_tramo = p_numero_tramo
+       FOR UPDATE;
+    EXCEPTION
+      WHEN NO_DATA_FOUND THEN
+        RAISE_APPLICATION_ERROR(-20001, 'El tramo indicado no existe.');
+    END;
+
+    g_eliminando_tramo := TRUE;
+    DELETE FROM tramo_de_via
+     WHERE nombre_estado = p_estado
+       AND nombre_municipio = p_municipio
+       AND nombre_via = p_nombre_via
+       AND numero_tramo = p_numero_tramo;
+    g_eliminando_tramo := FALSE;
+
+    IF v_id IS NOT NULL THEN
+      DELETE FROM elemento_afectable
+       WHERE id_elemento_afectable = v_id;
+    END IF;
+  EXCEPTION
+    WHEN OTHERS THEN
+      g_eliminando_tramo := FALSE;
+      ROLLBACK TO b2_eliminar_tramo;
+      RAISE;
+  END eliminar_tramo;
+
+  PROCEDURE eliminar_via(
+    p_estado    IN via.nombre_estado%TYPE,
+    p_municipio IN via.nombre_municipio%TYPE,
+    p_nombre    IN via.nombre_via%TYPE) IS
+    TYPE t_ids IS TABLE OF elemento_afectable.id_elemento_afectable%TYPE;
+    v_ids t_ids;
+    v_id  via.id_elemento_afectable%TYPE;
+    v_dependencias PLS_INTEGER;
+  BEGIN
+    SAVEPOINT b2_eliminar_via;
+    BEGIN
+      SELECT id_elemento_afectable INTO v_id
+        FROM via
+       WHERE nombre_estado = p_estado
+         AND nombre_municipio = p_municipio
+         AND nombre_via = p_nombre
+       FOR UPDATE;
+    EXCEPTION
+      WHEN NO_DATA_FOUND THEN
+        RAISE_APPLICATION_ERROR(-20001, 'La vía indicada no existe.');
+    END;
+
+    SELECT
+      (SELECT COUNT(*) FROM se_despliega
+        WHERE via_nombre_estado = p_estado
+          AND via_nombre_municipio = p_municipio
+          AND via_nombre_via = p_nombre)
+      + (SELECT COUNT(*) FROM conecta
+          WHERE nombre_estado = p_estado
+            AND nombre_municipio = p_municipio
+            AND nombre_via = p_nombre)
+      INTO v_dependencias
+      FROM dual;
+    IF v_dependencias > 0 THEN
+      RAISE_APPLICATION_ERROR(-20001,
+        'Desvincule la vía de rutas y paradas antes de eliminarla.');
+    END IF;
+
+    SELECT id_elemento_afectable
+      BULK COLLECT INTO v_ids
+      FROM (
+        SELECT id_elemento_afectable
+          FROM via
+         WHERE nombre_estado = p_estado
+           AND nombre_municipio = p_municipio
+           AND nombre_via = p_nombre
+        UNION ALL
+        SELECT id_elemento_afectable
+          FROM tramo_de_via
+         WHERE nombre_estado = p_estado
+           AND nombre_municipio = p_municipio
+           AND nombre_via = p_nombre
+      )
+     WHERE id_elemento_afectable IS NOT NULL;
+
+    g_eliminando_via := TRUE;
+    DELETE FROM via_modo_recorrido
+     WHERE nombre_estado = p_estado
+       AND nombre_municipio = p_municipio
+       AND nombre_via = p_nombre;
+    DELETE FROM tramo_de_via
+     WHERE nombre_estado = p_estado
+       AND nombre_municipio = p_municipio
+       AND nombre_via = p_nombre;
+    DELETE FROM via
+     WHERE nombre_estado = p_estado
+       AND nombre_municipio = p_municipio
+       AND nombre_via = p_nombre;
+    g_eliminando_via := FALSE;
+
+    FOR i IN 1 .. v_ids.COUNT LOOP
+      DELETE FROM elemento_afectable
+       WHERE id_elemento_afectable = v_ids(i);
+    END LOOP;
+  EXCEPTION
+    WHEN OTHERS THEN
+      g_eliminando_via := FALSE;
+      ROLLBACK TO b2_eliminar_via;
+      RAISE;
+  END eliminar_via;
+
+  PROCEDURE eliminar_parada(
+    p_codigo IN parada_de_transporte.codigo_oficial%TYPE) IS
+    v_punto punto_de_ruta.id_punto_de_ruta%TYPE;
+    v_uso PLS_INTEGER;
+  BEGIN
+    SAVEPOINT b2_eliminar_parada;
+    BEGIN
+      SELECT id_punto_de_ruta INTO v_punto
+        FROM parada_de_transporte
+       WHERE codigo_oficial = p_codigo
+       FOR UPDATE;
+    EXCEPTION
+      WHEN NO_DATA_FOUND THEN
+        RAISE_APPLICATION_ERROR(-20001, 'La parada indicada no existe.');
+    END;
+
+    IF v_punto IS NOT NULL THEN
+      SELECT COUNT(*) INTO v_uso
+        FROM compone
+       WHERE id_punto_de_ruta = v_punto;
+      IF v_uso > 0 THEN
+        RAISE_APPLICATION_ERROR(-20001,
+          'Quite la parada de las composiciones de rutas antes de eliminarla.');
+      END IF;
+    END IF;
+
+    g_eliminando_parada := TRUE;
+    DELETE FROM conecta WHERE codigo_oficial = p_codigo;
+    DELETE FROM parada_equipamiento WHERE codigo_oficial = p_codigo;
+    DELETE FROM cercana_a WHERE codigo_oficial = p_codigo;
+    DELETE FROM parada_de_transporte WHERE codigo_oficial = p_codigo;
+    g_eliminando_parada := FALSE;
+
+    IF v_punto IS NOT NULL THEN
+      DELETE FROM punto_de_ruta
+       WHERE id_punto_de_ruta = v_punto;
+    END IF;
+  EXCEPTION
+    WHEN OTHERS THEN
+      g_eliminando_parada := FALSE;
+      ROLLBACK TO b2_eliminar_parada;
+      RAISE;
+  END eliminar_parada;
+END pkg_b2_infraestructura;
+/
+SHOW ERRORS PACKAGE BODY pkg_b2_infraestructura
+
 CREATE OR REPLACE TRIGGER trg_compone_rr11
 FOR INSERT OR UPDATE OR DELETE ON compone
 COMPOUND TRIGGER
@@ -712,19 +1480,25 @@ COMPOUND TRIGGER
   AFTER EACH ROW IS
   BEGIN
     IF INSERTING OR UPDATING THEN
+      pkg_b2_integridad.validar_acceso_tipo_ruta(
+        :NEW.nombre_estado, :NEW.nombre_municipio, :NEW.nombre_ruta);
       agregar(:NEW.nombre_estado, :NEW.nombre_municipio, :NEW.nombre_ruta);
     END IF;
     IF DELETING OR UPDATING THEN
+      pkg_b2_integridad.validar_acceso_tipo_ruta(
+        :OLD.nombre_estado, :OLD.nombre_municipio, :OLD.nombre_ruta);
       agregar(:OLD.nombre_estado, :OLD.nombre_municipio, :OLD.nombre_ruta);
     END IF;
   END AFTER EACH ROW;
 
   AFTER STATEMENT IS
   BEGIN
-    FOR i IN 1 .. g_claves.COUNT LOOP
-      pkg_b2_integridad.validar_compone(
-        g_claves(i).estado, g_claves(i).municipio, g_claves(i).nombre);
-    END LOOP;
+    IF NOT pkg_b2_rutas.operacion_controlada THEN
+      FOR i IN 1 .. g_claves.COUNT LOOP
+        pkg_b2_integridad.validar_compone(
+          g_claves(i).estado, g_claves(i).municipio, g_claves(i).nombre);
+      END LOOP;
+    END IF;
   END AFTER STATEMENT;
 END trg_compone_rr11;
 /
@@ -755,9 +1529,13 @@ COMPOUND TRIGGER
   AFTER EACH ROW IS
   BEGIN
     IF INSERTING OR UPDATING THEN
+      pkg_b2_integridad.validar_acceso_tipo_ruta(
+        :NEW.ruta_nombre_estado, :NEW.ruta_nombre_municipio, :NEW.ruta_nombre_ruta);
       agregar(:NEW.ruta_nombre_estado, :NEW.ruta_nombre_municipio, :NEW.ruta_nombre_ruta);
     END IF;
     IF DELETING OR UPDATING THEN
+      pkg_b2_integridad.validar_acceso_tipo_ruta(
+        :OLD.ruta_nombre_estado, :OLD.ruta_nombre_municipio, :OLD.ruta_nombre_ruta);
       agregar(:OLD.ruta_nombre_estado, :OLD.ruta_nombre_municipio, :OLD.ruta_nombre_ruta);
     END IF;
   END AFTER EACH ROW;
@@ -772,6 +1550,48 @@ COMPOUND TRIGGER
 END trg_se_despliega_rr35;
 /
 SHOW ERRORS TRIGGER trg_se_despliega_rr35
+
+CREATE OR REPLACE TRIGGER trg_ruta_seg_tipo
+BEFORE UPDATE ON ruta
+FOR EACH ROW
+BEGIN
+  pkg_b2_integridad.validar_acceso_tipo_ruta(
+    :OLD.nombre_estado, :OLD.nombre_municipio, :OLD.nombre_ruta);
+END;
+/
+SHOW ERRORS TRIGGER trg_ruta_seg_tipo
+
+CREATE OR REPLACE TRIGGER trg_tematiza_seg_tipo
+BEFORE INSERT OR UPDATE OR DELETE ON tematiza
+FOR EACH ROW
+BEGIN
+  IF INSERTING OR UPDATING THEN
+    pkg_b2_integridad.validar_acceso_tipo_ruta(
+      :NEW.nombre_estado, :NEW.nombre_municipio, :NEW.nombre_ruta);
+  END IF;
+  IF DELETING OR UPDATING THEN
+    pkg_b2_integridad.validar_acceso_tipo_ruta(
+      :OLD.nombre_estado, :OLD.nombre_municipio, :OLD.nombre_ruta);
+  END IF;
+END;
+/
+SHOW ERRORS TRIGGER trg_tematiza_seg_tipo
+
+CREATE OR REPLACE TRIGGER trg_acompana_seg_tipo
+BEFORE INSERT OR UPDATE OR DELETE ON acompana
+FOR EACH ROW
+BEGIN
+  IF INSERTING OR UPDATING THEN
+    pkg_b2_integridad.validar_acceso_tipo_ruta(
+      :NEW.nombre_estado, :NEW.nombre_municipio, :NEW.nombre_ruta);
+  END IF;
+  IF DELETING OR UPDATING THEN
+    pkg_b2_integridad.validar_acceso_tipo_ruta(
+      :OLD.nombre_estado, :OLD.nombre_municipio, :OLD.nombre_ruta);
+  END IF;
+END;
+/
+SHOW ERRORS TRIGGER trg_acompana_seg_tipo
 
 CREATE OR REPLACE TRIGGER trg_ruta_fija_rr38
 FOR INSERT OR UPDATE OR DELETE ON ruta_fija
@@ -850,10 +1670,12 @@ COMPOUND TRIGGER
 
   AFTER STATEMENT IS
   BEGIN
-    FOR i IN 1 .. g_claves.COUNT LOOP
-      pkg_b2_integridad.validar_tipo_ruta(
-        g_claves(i).estado, g_claves(i).municipio, g_claves(i).nombre);
-    END LOOP;
+    IF NOT pkg_b2_rutas.operacion_controlada THEN
+      FOR i IN 1 .. g_claves.COUNT LOOP
+        pkg_b2_integridad.validar_tipo_ruta(
+          g_claves(i).estado, g_claves(i).municipio, g_claves(i).nombre);
+      END LOOP;
+    END IF;
   END AFTER STATEMENT;
 END trg_ruta_dinamica_rr38;
 /
@@ -893,10 +1715,12 @@ COMPOUND TRIGGER
 
   AFTER STATEMENT IS
   BEGIN
-    FOR i IN 1 .. g_claves.COUNT LOOP
-      pkg_b2_integridad.validar_tramos(
-        g_claves(i).estado, g_claves(i).municipio, g_claves(i).nombre);
-    END LOOP;
+    IF NOT pkg_b2_infraestructura.eliminacion_via THEN
+      FOR i IN 1 .. g_claves.COUNT LOOP
+        pkg_b2_integridad.validar_tramos(
+          g_claves(i).estado, g_claves(i).municipio, g_claves(i).nombre);
+      END LOOP;
+    END IF;
   END AFTER STATEMENT;
 END trg_tramo_de_via_rr15;
 /
@@ -923,9 +1747,11 @@ COMPOUND TRIGGER
 
   AFTER STATEMENT IS
   BEGIN
-    FOR i IN 1 .. g_codigos.COUNT LOOP
-      pkg_b2_integridad.validar_parada(g_codigos(i));
-    END LOOP;
+    IF NOT pkg_b2_infraestructura.eliminacion_parada THEN
+      FOR i IN 1 .. g_codigos.COUNT LOOP
+        pkg_b2_integridad.validar_parada(g_codigos(i));
+      END LOOP;
+    END IF;
   END AFTER STATEMENT;
 END trg_conecta_rr16;
 /
@@ -1054,9 +1880,11 @@ COMPOUND TRIGGER
 
   AFTER STATEMENT IS
   BEGIN
-    FOR i IN 1 .. g_ids.COUNT LOOP
-      pkg_b2_integridad.validar_elemento(g_ids(i));
-    END LOOP;
+    IF NOT pkg_b2_infraestructura.eliminacion_via THEN
+      FOR i IN 1 .. g_ids.COUNT LOOP
+        pkg_b2_integridad.validar_elemento(g_ids(i));
+      END LOOP;
+    END IF;
   END AFTER STATEMENT;
 END trg_via_rr39;
 /
@@ -1085,9 +1913,12 @@ COMPOUND TRIGGER
 
   AFTER STATEMENT IS
   BEGIN
-    FOR i IN 1 .. g_ids.COUNT LOOP
-      pkg_b2_integridad.validar_elemento(g_ids(i));
-    END LOOP;
+    IF NOT pkg_b2_infraestructura.eliminacion_via
+       AND NOT pkg_b2_infraestructura.eliminacion_tramo THEN
+      FOR i IN 1 .. g_ids.COUNT LOOP
+        pkg_b2_integridad.validar_elemento(g_ids(i));
+      END LOOP;
+    END IF;
   END AFTER STATEMENT;
 END trg_tramo_de_via_rr39;
 /
@@ -1116,9 +1947,11 @@ COMPOUND TRIGGER
 
   AFTER STATEMENT IS
   BEGIN
-    FOR i IN 1 .. g_ids.COUNT LOOP
-      pkg_b2_integridad.validar_punto(g_ids(i));
-    END LOOP;
+    IF NOT pkg_b2_infraestructura.eliminacion_parada THEN
+      FOR i IN 1 .. g_ids.COUNT LOOP
+        pkg_b2_integridad.validar_punto(g_ids(i));
+      END LOOP;
+    END IF;
   END AFTER STATEMENT;
 END trg_parada_de_transporte_rr40;
 /
@@ -1130,6 +1963,9 @@ SELECT object_name, object_type, status
     OR object_name LIKE 'TRG_COMPONE_RR11'
     OR object_name LIKE 'TRG_SE_DESPLIEGA_RR35'
     OR object_name LIKE 'TRG_RUTA%RR38'
+    OR object_name LIKE 'TRG_RUTA_SEG_TIPO'
+    OR object_name LIKE 'TRG_TEMATIZA_SEG_TIPO'
+    OR object_name LIKE 'TRG_ACOMPANA_SEG_TIPO'
     OR object_name LIKE 'TRG_TRAMO_DE_VIA_RR%'
     OR object_name LIKE 'TRG_CONECTA_RR16'
     OR object_name LIKE 'TRG_PARADA_DE_TRANSPORTE_RR%'
@@ -1145,6 +1981,9 @@ SELECT name, type, line, text
     OR name LIKE 'TRG_COMPONE_RR11'
     OR name LIKE 'TRG_SE_DESPLIEGA_RR35'
     OR name LIKE 'TRG_RUTA%RR38'
+    OR name LIKE 'TRG_RUTA_SEG_TIPO'
+    OR name LIKE 'TRG_TEMATIZA_SEG_TIPO'
+    OR name LIKE 'TRG_ACOMPANA_SEG_TIPO'
     OR name LIKE 'TRG_TRAMO_DE_VIA_RR%'
     OR name LIKE 'TRG_CONECTA_RR16'
     OR name LIKE 'TRG_PARADA_DE_TRANSPORTE_RR%'
