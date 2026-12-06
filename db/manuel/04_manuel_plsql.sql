@@ -573,4 +573,6 @@ SELECT CAST('RR-33' AS VARCHAR2(10)),
 SELECT object_name, object_type, status FROM user_objects
  WHERE object_name IN ('PKG_HITO','TRG_HORARIO_HITO_RR02','TRG_HITO_LIBRE_RR02','TRG_CLASIFICA_RR33','V_B1_VIOLACIONES')
    AND status <> 'VALID';
-SELECT name, type, line, text FROM user_errors ORDER BY name, sequence;
+SELECT name, type, line, text FROM user_errors
+ WHERE name IN ('PKG_HITO','TRG_HORARIO_HITO_RR02','TRG_HITO_LIBRE_RR02','TRG_CLASIFICA_RR33','V_B1_VIOLACIONES')
+ ORDER BY name, sequence;

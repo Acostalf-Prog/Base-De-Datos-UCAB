@@ -27,8 +27,9 @@
 --     estados operativos y fechas de los eventos son APROXIMADOS E ILUSTRATIVOS, pensados
 --     para la demostración de la aplicación. No constituyen información oficial.
 --   * La parroquia de cada hito es la que figura en el listado oficial.
---   * Las evaluaciones y las custodias se cargan cuando existan Visitante e Institución
---     (Bloque 3), en el script de datos compartido.
+--   * Este script carga los 18 hitos base. La ampliación a 40 hitos y las evaluaciones y
+--     custodias (que necesitan Visitante e Institución del Bloque 3) están en
+--     manuel/05b_manuel_datos_ampliacion.sql, que se ejecuta después de alonso/05.
 -- =====================================================================
 
 SET DEFINE OFF
