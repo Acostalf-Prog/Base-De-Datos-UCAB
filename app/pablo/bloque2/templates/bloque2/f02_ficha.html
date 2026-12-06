@@ -62,7 +62,7 @@
   {% endif %}
   {% if b2.rol == 'visitante' %}
   <form class="formulario formulario-inline" id="recorrido" method="post" action="{{ url_for('bloque2.accion', nombre='recorrido') }}">{{ clave_form() }}
-    <h3>Registrar recorrido</h3><label>Tipo de documento<input name="tipo_documento" value="cédula" required></label><label>Número<input name="numero_documento" required></label><label>Inicio<input type="datetime-local" name="fecha_hora" required></label><label class="radio"><input type="checkbox" name="completado" value="1"> Recorrido completado</label><button class="boton" type="submit">Registrar</button>
+    <h3>Registrar recorrido</h3><label>Tipo de documento<select name="tipo_documento" required><option value="cédula">Cédula</option><option value="pasaporte">Pasaporte</option></select></label><label>Número<input name="numero_documento" maxlength="20" required></label><label>Inicio<input type="datetime-local" name="fecha_hora" required></label><label class="radio"><input type="checkbox" name="completado" value="1"> Recorrido completado</label><button class="boton" type="submit">Registrar</button>
   </form>
   {% endif %}
 </section>

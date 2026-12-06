@@ -45,6 +45,8 @@ PROMPT === [4/4] Cargando datos de prueba ===
 @@alonso/05_alonso_datos.sql
 @@manuel/05b_manuel_datos_ampliacion.sql
 @@pablo/05_pablo_datos.sql
+@@manuel/05d_manuel_recorridos_evaluaciones.sql
+@@manuel/91_manuel_rr08_rr09.sql
 
 PROMPT === Verificación rápida de auditoría de integridad ===
 SELECT 'B1' AS bloque, COUNT(*) AS violaciones FROM v_b1_violaciones

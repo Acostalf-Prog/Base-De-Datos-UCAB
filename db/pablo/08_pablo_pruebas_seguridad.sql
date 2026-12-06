@@ -11,7 +11,7 @@
 -- =====================================================================
 
 SET DEFINE ON
-DEFINE clave_demo = Rutas2026_Demo
+DEFINE clave_demo = Rutas_App_2026
 DEFINE dsn = //localhost:1521/FREEPDB1
 SET SERVEROUTPUT ON SIZE UNLIMITED
 SET FEEDBACK OFF

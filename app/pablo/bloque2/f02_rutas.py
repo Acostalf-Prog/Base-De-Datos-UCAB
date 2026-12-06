@@ -77,7 +77,7 @@ def error_404(_exc):
 @bp.errorhandler(400)
 def error_400(exc):
     return render_template("bloque2/error.html",
-                           mensaje=getattr(exc, "description", "Solicitud no valida."),
+                           mensaje=getattr(exc, "description", "Solicitud no válida."),
                            tipo="error"), 400
 
 
@@ -263,7 +263,7 @@ def _decimal(form, campo):
     try:
         return Decimal(valor)
     except InvalidOperation:
-        raise ValueError(f"{campo} debe ser un numero.")
+        raise ValueError(f"{campo} debe ser un número.")
 
 
 def _texto(form, campo):
@@ -279,7 +279,7 @@ def _puntos(form):
         raise ValueError("Indique al menos dos IDs de puntos separados por |.")
     puntos = [p.strip() for p in texto.split("|") if p.strip()]
     if len(puntos) < 2 or any(not p.isdigit() for p in puntos):
-        raise ValueError("Los puntos deben ser IDs numericos separados por |.")
+        raise ValueError("Los puntos deben ser IDs numéricos separados por |.")
     if len(set(puntos)) != len(puntos):
         raise ValueError("Un punto no puede repetirse en la composición.")
     return "|".join(puntos)
@@ -400,7 +400,7 @@ def nueva():
                     [int(p) for p in puntos.split("|")]))
             else:
                 if rol != "visitante":
-                    raise ValueError("Solo el visitante puede crear rutas dinamicas.")
+                    raise ValueError("Solo el visitante puede crear rutas dinámicas.")
                 documento = _texto(request.form, "tipo_documento")
                 numero = _texto(request.form, "numero_documento")
                 sentencias = [(
@@ -469,7 +469,7 @@ def accion(nombre):
                 raise ValueError("No tiene permiso para gestionar esta composición.")
             puntos = [int(p) for p in _puntos(request.form).split("|")]
             _guardar_composicion(rol, ruta, k, q.composicion(rol, k), puntos)
-            flash("Composicion de la ruta actualizada.", "ok")
+            flash("Composición de la ruta actualizada.", "ok")
         elif nombre in ("composicion-agregar", "composicion-quitar",
                         "composicion-reordenar"):
             if rol != ("visitante" if ruta["tipo"] == "dinamica" else "ente"):
@@ -512,7 +512,7 @@ def accion(nombre):
                        "(nombre_estado,nombre_municipio,nombre_ruta,nombre_categoria)"
                        " VALUES (:e,:m,:r,:c)")
             q.db.ejecutar(rol, [(sql, {"e": k[0], "m": k[1], "r": k[2], "c": categoria})])
-            flash("Categoria agregada.", "ok")
+            flash("Categoría agregada.", "ok")
         elif nombre == "categoria-quitar":
             if rol != ("visitante" if ruta["tipo"] == "dinamica" else "ente"):
                 raise ValueError("No tiene permiso para gestionar categorías en esta ruta.")
@@ -527,7 +527,7 @@ def accion(nombre):
                 rol, [(sql, {"e": k[0], "m": k[1], "r": k[2], "c": categoria})])
             if ruta["tipo"] == "fija" and nombre == "categoria-quitar" and not afectadas[0]:
                 raise ValueError("La categoría ya no está asociada a esta ruta.")
-            flash("Categoria retirada.", "ok")
+            flash("Categoría retirada.", "ok")
         elif nombre in ("guia-agregar", "guia-quitar"):
             if rol != ("visitante" if ruta["tipo"] == "dinamica" else "ente"):
                 raise ValueError("No tiene permiso para gestionar guías en esta ruta.")
@@ -567,7 +567,7 @@ def accion(nombre):
             q.db.ejecutar(rol, [(
                 "BEGIN pkg_b2_rutas.eliminar_ruta_dinamica(:e,:m,:r); END;",
                 {"e": k[0], "m": k[1], "r": k[2]})])
-            flash("Ruta dinamica eliminada.", "ok")
+            flash("Ruta dinámica eliminada.", "ok")
             return redirect(url_for("bloque2.rutas"))
         elif nombre == "recorrido":
             if rol != "visitante":
