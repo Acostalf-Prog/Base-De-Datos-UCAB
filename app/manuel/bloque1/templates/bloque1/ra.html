@@ -1,0 +1,214 @@
+{% extends "bloque1/base.html" %}
+{% block titulo %}Visor de realidad aumentada{% endblock %}
+
+{% macro cabecera(col, etiqueta, clase='') %}
+  <th class="{{ clase }}" aria-sort="{{ ('ascending' if direccion == 'asc' else 'descending') if orden == col else 'none' }}">
+    <a class="orden" href="{{ url_con(orden=col, dir=('desc' if orden == col and direccion == 'asc' else 'asc'), pagina=None) }}">
+      {{ etiqueta }}<span class="flecha">{% if orden == col %}{{ '▲' if direccion == 'asc' else '▼' }}{% else %}↕{% endif %}</span>
+    </a>
+  </th>
+{% endmacro %}
+
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>Visor de realidad aumentada</h1>
+    <p class="sub">Consulta de hitos cercanos (F-05 · RC-05). Indique la posición desde la que consulta: se cargan los recursos 3D de los anclajes cuyo radio de activación alcanza esa posición.</p>
+  </div>
+</div>
+
+<h2 class="subtitulo">Parámetros de entrada</h2>
+<form class="filtros" method="get" action="{{ url_for('bloque1.realidad_aumentada') }}">
+  <input type="hidden" name="orden" value="{{ orden }}">
+  <input type="hidden" name="dir" value="{{ direccion }}">
+  <div class="campo">
+    <label for="o-lat">Latitud</label>
+    <input id="o-lat" type="text" inputmode="decimal" name="lat" value="{{ origen.get('lat', '') }}" placeholder="10.5061" required>
+  </div>
+  <div class="campo">
+    <label for="o-lon">Longitud</label>
+    <input id="o-lon" type="text" inputmode="decimal" name="lon" value="{{ origen.get('lon', '') }}" placeholder="-66.9146" required>
+  </div>
+  <div class="campo">
+    <label for="o-elev">Elevación (m s. n. m.)</label>
+    <input id="o-elev" type="text" inputmode="decimal" name="elev" value="{{ origen.get('elev', '') }}" placeholder="920" required>
+  </div>
+  <div class="campo botones">
+    <button class="boton" type="submit">Consultar hitos cercanos</button>
+    <button class="boton secundario" type="button" id="usar-ubicacion">Usar mi ubicación</button>
+  </div>
+</form>
+
+{% if error %}<div class="aviso aviso-regla" role="alert">{{ error }}</div>{% endif %}
+{% if aviso_geo %}<div class="aviso aviso-advertencia">{{ aviso_geo }}</div>{% endif %}
+
+{% if consultado %}
+<div class="ra-layout">
+  <div class="ra-tablas">
+    <h2 class="subtitulo">Hitos cercanos con anclaje de realidad aumentada ({{ total }})</h2>
+    <div class="tabla-caja"><table class="tabla chica" id="tabla-hitos">
+      <thead><tr>
+        {{ cabecera('hito', 'Hito') }}
+        {{ cabecera('distancia', 'Distancia (m)', 'num') }}
+        <th>Recurso 3D</th>
+        {{ cabecera('escala', 'Escala', 'num') }}
+        {{ cabecera('radio', 'Radio (m)', 'num') }}
+      </tr></thead>
+      <tbody>
+      {% for f in filas %}
+        <tr class="fila-ra" data-i="{{ loop.index0 }}" tabindex="0"
+            data-hito="{{ f.nombre_hito }}" data-recurso="{{ f.identificador_recurso_3d }}"
+            data-escala="{{ f.escala }}" data-azimut="{{ f.azimut }}" data-inclinacion="{{ f.inclinacion }}"
+            data-rotacion="{{ f.rotacion }}" data-distancia="{{ f.distancia }}"
+            data-ficha="{{ url_for('bloque1.ficha', e=f.nombre_estado, m=f.nombre_municipio, p=f.nombre_parroquia, h=f.nombre_hito) }}"
+            data-editar="{{ url_for('bloque1.anclaje_editar', e=f.nombre_estado, m=f.nombre_municipio, p=f.nombre_parroquia, h=f.nombre_hito, lat=f.latitud|b1_clave_num, lon=f.longitud|b1_clave_num, alt=f.altitud_sobre_suelo|b1_clave_num, next=request.full_path.rstrip('?')) }}"
+            data-e="{{ f.nombre_estado }}" data-m="{{ f.nombre_municipio }}" data-p="{{ f.nombre_parroquia }}"
+            data-h="{{ f.nombre_hito }}" data-lat="{{ f.latitud|b1_clave_num }}" data-lon="{{ f.longitud|b1_clave_num }}"
+            data-alt="{{ f.altitud_sobre_suelo|b1_clave_num }}">
+          <td><a href="{{ url_for('bloque1.ficha', e=f.nombre_estado, m=f.nombre_municipio, p=f.nombre_parroquia, h=f.nombre_hito) }}">{{ f.nombre_hito }}</a>
+              <div class="menor">{{ f.nombre_parroquia }}, {{ f.nombre_municipio }}</div></td>
+          <td class="num">{{ f.distancia|b1_num }}</td>
+          <td class="corto">{{ f.identificador_recurso_3d }}</td>
+          <td class="num">{{ f.escala|b1_num }}</td>
+          <td class="num">{{ f.radio_activacion_m|b1_num }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="vacio">Ningún anclaje de realidad aumentada alcanza esta posición. Acérquese a un hito o revise las coordenadas.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+
+    <h2 class="subtitulo">Orientación de cada anclaje</h2>
+    <div class="tabla-caja"><table class="tabla chica" id="tabla-orientacion">
+      <thead><tr><th>Hito</th><th class="num">Altitud (m)</th><th class="num">Azimut</th><th class="num">Inclinación</th><th class="num">Rotación</th></tr></thead>
+      <tbody>
+      {% for f in filas %}
+        <tr class="fila-ra" data-i="{{ loop.index0 }}" tabindex="0">
+          <td>{{ f.nombre_hito }}</td>
+          <td class="num">{{ f.altitud_sobre_suelo|b1_num }}</td>
+          <td class="num">{{ f.azimut|b1_num }}°</td>
+          <td class="num">{{ f.inclinacion|b1_num }}°</td>
+          <td class="num">{{ f.rotacion|b1_num }}°</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="vacio">Sin anclajes para mostrar.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+
+    {% if paginas > 1 %}
+    <nav class="paginacion" aria-label="Paginación">
+      {% if pagina > 1 %}<a href="{{ url_con(pagina=pagina - 1) }}">‹ Anterior</a>{% else %}<span class="inactivo">‹ Anterior</span>{% endif %}
+      {% for n in ventana %}
+        {% if n is none %}<span class="puntos">…</span>
+        {% elif n == pagina %}<span class="actual" aria-current="page">{{ n }}</span>
+        {% else %}<a href="{{ url_con(pagina=n) }}">{{ n }}</a>{% endif %}
+      {% endfor %}
+      {% if pagina < paginas %}<a href="{{ url_con(pagina=pagina + 1) }}">Siguiente ›</a>{% else %}<span class="inactivo">Siguiente ›</span>{% endif %}
+    </nav>
+    {% endif %}
+    <p class="menor">La distancia entre la posición de origen y cada hito se calcula con latitud, longitud y elevación (valores decimales simples).
+      Solo se cargan los anclajes cuyo radio de activación alcanza la posición consultada.
+      · <a href="{{ url_for('bloque1.realidad_aumentada_json', lat=origen.get('lat'), lon=origen.get('lon'), elev=origen.get('elev')) }}">Ver resultado en JSON</a></p>
+  </div>
+
+  <aside class="ra-lateral">
+    <div class="camara" id="camara" aria-label="Vista de cámara con reconstrucción 3D">
+      <svg viewBox="0 0 400 300" role="img" aria-label="Vista de cámara con reconstrucción 3D">
+        <rect width="400" height="300" fill="#dbe9f1"/>
+        <g id="horizonte"><rect x="-200" y="160" width="800" height="400" fill="#b9cfb0"/>
+          <line x1="-200" y1="160" x2="600" y2="160" stroke="#6b7f65" stroke-width="2"/></g>
+        <g id="modelo" transform="translate(200 140)">
+          <g id="cubo">
+            <polygon points="0,-40 40,-20 0,0 -40,-20" fill="#8fb3c7" stroke="#2c5469" stroke-width="2"/>
+            <polygon points="-40,-20 0,0 0,50 -40,30" fill="#6b97ae" stroke="#2c5469" stroke-width="2"/>
+            <polygon points="40,-20 0,0 0,50 40,30" fill="#4f7e97" stroke="#2c5469" stroke-width="2"/>
+          </g>
+        </g>
+        <g transform="translate(350 50)">
+          <circle r="32" fill="#fff" fill-opacity=".85" stroke="#2c5469" stroke-width="2"/>
+          <text y="-36" text-anchor="middle" font-size="12" fill="#2c5469">N</text>
+          <g id="brujula"><polygon points="0,-26 6,6 -6,6" fill="#c0392b"/></g>
+        </g>
+      </svg>
+      <div class="camara-leyenda" id="camara-leyenda">
+        {% if filas %}…{% else %}Vista de cámara con reconstrucción 3D{% endif %}
+      </div>
+    </div>
+    <a class="boton secundario bloque" id="abrir-ficha" href="#" {% if not filas %}aria-disabled="true"{% endif %}>Abrir ficha del hito (F-01)</a>
+    <p class="menor">Seleccione una fila para ver su reconstrucción. El modelo, su escala, azimut, inclinación y rotación se representan de forma esquemática; el archivo 3D real lo carga el visor del teléfono.</p>
+  </aside>
+</div>
+{% endif %}
+
+{% if rol == 'institucion' %}
+<section class="panel gestion-ra">
+  <h2>Gestión de anclajes de realidad aumentada · institución patrimonial (CRUD-05)</h2>
+  <div class="acciones">
+    <a class="boton" href="{{ url_for('bloque1.anclaje_nuevo', next=request.full_path.rstrip('?')) }}">Nuevo anclaje</a>
+    <a class="boton secundario" id="editar-ancla" href="#" aria-disabled="true">Editar anclaje</a>
+    <form method="post" action="{{ url_for('bloque1.anclaje_eliminar') }}" id="form-eliminar"
+          onsubmit="return confirm('¿Eliminar el anclaje seleccionado?')">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+      {% for c in ('e', 'm', 'p', 'h', 'lat', 'lon', 'alt') %}<input type="hidden" name="{{ c }}" value="">{% endfor %}
+      <button class="boton peligro" id="eliminar-ancla" type="submit" disabled>Eliminar anclaje</button>
+    </form>
+  </div>
+  <p class="menor">Editar y eliminar actúan sobre la fila seleccionada. Para gestionar anclajes que no aparecen en la consulta, use la sección «Realidad aumentada» de la ficha de cada hito.</p>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const filas = Array.from(document.querySelectorAll('#tabla-hitos .fila-ra'));
+  const filasOri = Array.from(document.querySelectorAll('#tabla-orientacion .fila-ra'));
+  const leyenda = document.getElementById('camara-leyenda');
+  const ficha = document.getElementById('abrir-ficha');
+  const editar = document.getElementById('editar-ancla');
+  const eliminar = document.getElementById('eliminar-ancla');
+  const formEliminar = document.getElementById('form-eliminar');
+  function num(t) { return parseFloat(String(t).replace(',', '.')) || 0; }
+  function elegir(i) {
+    if (!filas.length) return;
+    filas.forEach(function (f, j) { f.classList.toggle('sel', j === i); });
+    filasOri.forEach(function (f, j) { f.classList.toggle('sel', j === i); });
+    const d = filas[i].dataset;
+    const esc = Math.min(Math.max(num(d.escala), 0.3), 3);
+    document.getElementById('cubo').setAttribute('transform',
+      'scale(' + esc.toFixed(2) + ') rotate(' + num(d.rotacion) + ')');
+    document.getElementById('brujula').setAttribute('transform', 'rotate(' + num(d.azimut) + ')');
+    document.getElementById('horizonte').setAttribute('transform',
+      'rotate(' + (-num(d.inclinacion) / 3).toFixed(1) + ' 200 160) translate(0 ' + (num(d.inclinacion) * 1.2).toFixed(0) + ')');
+    leyenda.textContent = d.hito + ' · ' + d.recurso + ' · a ' + d.distancia.replace('.', ',') + ' m';
+    ficha.href = d.ficha; ficha.removeAttribute('aria-disabled');
+    if (editar) { editar.href = d.editar; editar.removeAttribute('aria-disabled'); }
+    if (eliminar) {
+      eliminar.disabled = false;
+      ['e', 'm', 'p', 'h', 'lat', 'lon', 'alt'].forEach(function (c) { formEliminar.elements[c].value = d[c]; });
+    }
+  }
+  filas.forEach(function (f, i) { f.addEventListener('click', function () { elegir(i); }); });
+  filasOri.forEach(function (f, i) { f.addEventListener('click', function () { elegir(i); }); });
+  document.querySelectorAll('.fila-ra').forEach(function (f) {
+    f.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); elegir(parseInt(f.dataset.i, 10)); }
+    });
+  });
+  elegir(0);
+
+  const btn = document.getElementById('usar-ubicacion');
+  btn.addEventListener('click', function () {
+    if (!navigator.geolocation) { alert('Este navegador no permite obtener la ubicación.'); return; }
+    navigator.geolocation.getCurrentPosition(function (p) {
+      document.getElementById('o-lat').value = p.coords.latitude.toFixed(6);
+      document.getElementById('o-lon').value = p.coords.longitude.toFixed(6);
+      if (p.coords.altitude !== null) document.getElementById('o-elev').value = Math.round(p.coords.altitude);
+      else document.getElementById('o-elev').focus();
+    }, function () { alert('No se pudo obtener la ubicación. Escríbala manualmente.'); });
+  });
+})();
+</script>
+{% endblock %}

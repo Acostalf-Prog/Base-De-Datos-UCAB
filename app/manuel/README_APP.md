@@ -1,4 +1,4 @@
-# Módulo web del Bloque 1 · F-01 «Ficha integral de hitos»
+# Módulo web del Bloque 1 · F-01 «Ficha integral de hitos» y F-05 «Consulta de realidad aumentada»
 Autoría: Manuel Enrique De Ponte · RutasVenezuela · Sistemas de Bases de Datos (INFO-02012), UCAB.
 
 ## Qué incluye
@@ -9,6 +9,17 @@ Autoría: Manuel Enrique De Ponte · RutasVenezuela · Sistemas de Bases de Dato
 | Registrar hito (usa `PKG_HITO.REGISTRAR`) | `/hito/nuevo` | institución |
 | Gestión: estado operativo, coordenadas, categorías, tipo de acceso, horarios, eventos, eliminar | dentro de la ficha | institución |
 | Auditoría de reglas (`V_B1_VIOLACIONES`) | `/auditoria` | institución y ente |
+| **F-05 · M-05** Visor de realidad aumentada (RC-05): parámetros latitud, longitud y elevación; tabla de hitos cercanos (distancia, recurso 3D, escala, radio), tabla de orientación (altitud, azimut, inclinación, rotación), vista de cámara y acceso a la ficha del hito | `/ra/cercanos?lat=&lon=&elev=` | todos |
+| F-05 en JSON para el visor del teléfono (hasta 200 resultados, por cercanía) | `/ra/cercanos.json?lat=&lon=&elev=` | todos |
+| **CRUD-05** Nuevo, editar y eliminar anclaje | `/ra/nuevo`, `/ra/editar`, `/ra/eliminar` (también desde la ficha del hito) | institución |
+
+### Cálculo de distancias (F-05)
+Solo valores decimales primitivos y funciones numéricas estándar (`SIN`, `COS`, `ASIN`, `SQRT`, `POWER`); sin extensiones espaciales, como exige el enunciado.
+* Distancia horizontal: fórmula de Haversine con radio terrestre medio 6 371 008,8 m, entre la posición de origen y la del hito.
+* Distancia en metros: √(horizontal² + (elevación del hito − elevación de origen)²).
+* Criterio de la Entrega 1 (M-05): «solo se cargan los anclajes cuyo radio de activación alcanza la posición consultada», es decir, distancia ≤ radio de activación.
+* Claves según la Entrega 1: el anclaje se identifica por su hito y su posición (latitud, longitud, altitud sobre el suelo), por lo que un hito puede tener varios; el evento, por su hito, nombre y fecha de inicio.
+* No requiere privilegios nuevos: usa los de `HITO` y `ANCLAJE_DE_RA` ya otorgados en el script 06 (la gestión, solo a `ROL_INSTITUCION`).
 
 ## Requisitos
 1. Contenedor `oracle-rutas` encendido, con los scripts 01, 04, 05 y 06 ejecutados.
@@ -43,4 +54,4 @@ Abrir http://127.0.0.1:5000. Para detener el servidor: Ctrl + C.
 4. Dependencia de Pablo: las columnas de `RUTA` (`nombre_ruta`, `duracion_estimada`, `nivel_dificultad`) y de `COMPONE` (`id_punto_de_ruta`, `orden`) tal como figuran en el esquema relacional; y que los roles reciban `SELECT` sobre ellas.
 
 ## Pruebas
-`python tests/prueba_f01.py` (no necesita Oracle): rutas, permisos por rol, CSRF, listas blancas, mensajes de error y firma de `PKG_HITO`.
+`python tests/prueba_f01.py` (no necesita Oracle): rutas, permisos por rol, CSRF, listas blancas, mensajes de error, firma de `PKG_HITO` y, para F-05, validación de entradas y contraste numérico de la fórmula de distancia.

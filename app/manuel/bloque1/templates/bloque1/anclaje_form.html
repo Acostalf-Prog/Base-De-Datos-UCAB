@@ -1,0 +1,59 @@
+{% extends "bloque1/base.html" %}
+{% block titulo %}{{ 'Nuevo anclaje' if modo == 'nuevo' else 'Editar anclaje' }}{% endblock %}
+{% block contenido %}
+<p class="migas"><a href="{{ url_for('bloque1.realidad_aumentada') }}">Realidad aumentada</a> › {{ 'Nuevo anclaje' if modo == 'nuevo' else 'Editar anclaje' }}</p>
+<div class="cabecera"><div>
+  <h1>{{ 'Nuevo anclaje de realidad aumentada' if modo == 'nuevo' else 'Editar anclaje de realidad aumentada' }}</h1>
+  <p class="sub">El anclaje se identifica por su hito y su posición (latitud, longitud y altitud sobre el suelo). Todo valor espacial es un decimal simple.
+    Reglas: latitud −90 a 90, longitud −180 a 180, azimut y rotación de 0 a menos de 360, inclinación −90 a 90, radio de activación y escala mayores que cero (RR-06).</p>
+</div></div>
+
+<form class="panel formulario ancho-form" method="post"
+      action="{{ url_for('bloque1.anclaje_nuevo') if modo == 'nuevo' else url_for('bloque1.anclaje_editar') }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ destino }}">
+
+  <h2>Hito</h2>
+  {% if modo == 'nuevo' %}
+    <label>Hito al que se ancla el recurso
+      <select name="hito" required>
+        <option value="">Seleccione…</option>
+        {% for h in hitos %}
+          {% set val = h.nombre_estado ~ separador ~ h.nombre_municipio ~ separador ~ h.nombre_parroquia ~ separador ~ h.nombre_hito %}
+          <option value="{{ val }}" {{ 'selected' if val == hito_sel }}>{{ h.nombre_hito }} — {{ h.nombre_parroquia }}, {{ h.nombre_municipio }}, {{ h.nombre_estado }}</option>
+        {% endfor %}
+      </select></label>
+  {% else %}
+    <p><strong>{{ k[3] }}</strong> <span class="menor">{{ k[2] }}, {{ k[1] }}, {{ k[0] }}</span></p>
+    {% for c, val in (('e', k[0]), ('m', k[1]), ('p', k[2]), ('h', k[3]), ('lat', anterior[0]), ('lon', anterior[1]), ('alt', anterior[2])) %}
+      <input type="hidden" name="{{ c }}" value="{{ val }}">
+    {% endfor %}
+  {% endif %}
+
+  <h2>Posición del anclaje</h2>
+  <div class="tres">
+    <label>Latitud <input name="latitud" inputmode="decimal" required placeholder="10.506100" value="{{ v.get('latitud', '') }}"></label>
+    <label>Longitud <input name="longitud" inputmode="decimal" required placeholder="-66.914600" value="{{ v.get('longitud', '') }}"></label>
+    <label>Altitud sobre el suelo (m) <input name="altitud_sobre_suelo" inputmode="decimal" required placeholder="1.5" value="{{ v.get('altitud_sobre_suelo', '') }}"></label>
+  </div>
+
+  <h2>Orientación</h2>
+  <div class="tres">
+    <label>Azimut (°) <input name="azimut" inputmode="decimal" required placeholder="45" value="{{ v.get('azimut', '') }}"></label>
+    <label>Inclinación (°) <input name="inclinacion" inputmode="decimal" required placeholder="0" value="{{ v.get('inclinacion', '') }}"></label>
+    <label>Rotación (°) <input name="rotacion" inputmode="decimal" required placeholder="0" value="{{ v.get('rotacion', '') }}"></label>
+  </div>
+
+  <h2>Recurso tridimensional</h2>
+  <label>Identificador del recurso 3D <input name="identificador_recurso_3d" maxlength="255" required placeholder="modelo_plaza_bolivar" value="{{ v.get('identificador_recurso_3d', '') }}"></label>
+  <div class="tres">
+    <label>Radio de activación (m) <input name="radio_activacion_m" inputmode="decimal" required placeholder="50" value="{{ v.get('radio_activacion_m', '') }}"></label>
+    <label>Escala <input name="escala" inputmode="decimal" required placeholder="1.0" value="{{ v.get('escala', '') }}"></label>
+  </div>
+
+  <div class="botones-form">
+    <button class="boton" type="submit">{{ 'Crear anclaje' if modo == 'nuevo' else 'Guardar cambios' }}</button>
+    <a class="boton secundario" href="{{ destino }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

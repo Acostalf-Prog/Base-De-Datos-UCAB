@@ -138,8 +138,9 @@ CREATE TABLE evento (
   nombre_evento      VARCHAR2(150) NOT NULL,
   fecha_inicio       DATE          NOT NULL,
   fecha_fin          DATE          NOT NULL,
+  -- Entrega 1 (CRUD-01): «El evento se identifica por su hito, nombre y fecha de inicio».
   CONSTRAINT pk_evento PRIMARY KEY
-    (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito, nombre_evento),
+    (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito, nombre_evento, fecha_inicio),
   CONSTRAINT fk_evento_hito FOREIGN KEY
     (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito)
     REFERENCES hito (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito),
@@ -161,8 +162,10 @@ CREATE TABLE anclaje_de_ra (
   identificador_recurso_3d VARCHAR2(255) NOT NULL,
   radio_activacion_m       NUMBER(8,2)   NOT NULL,
   escala                   NUMBER(8,3)   NOT NULL,
+  -- Entrega 1 (CRUD-05): el anclaje «se identifica por su hito y sus coordenadas (latitud, longitud
+  -- y altitud sobre el suelo)»; por eso un hito puede tener varios anclajes.
   CONSTRAINT pk_anclaje_de_ra PRIMARY KEY
-    (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito),
+    (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito, latitud, longitud, altitud_sobre_suelo),
   CONSTRAINT fk_anclaje_hito FOREIGN KEY
     (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito)
     REFERENCES hito (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito),

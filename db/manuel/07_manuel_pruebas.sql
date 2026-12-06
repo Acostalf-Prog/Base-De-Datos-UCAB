@@ -80,6 +80,16 @@ BEGIN
        VALUES ('Distrito Capital', 'Libertador', 'Altagracia', 'Panteón Nacional', 10.51, -66.91, 1.5, 90, 0, 0, 'recursos/ra/prueba.glb', 0, 1)]',
     'CK_ANCLAJE_RADIO_ESCALA');
 
+  -- Claves compuestas según la Entrega 1 (CRUD-01 y CRUD-05)
+  probar('PK', 'evento duplicado (mismo hito, nombre y fecha de inicio)',
+    q'[INSERT INTO evento (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito, nombre_evento, fecha_inicio, fecha_fin)
+       VALUES ('Distrito Capital', 'Libertador', 'Catedral', 'Plaza Bolívar de Caracas', 'Aniversario de la fundación de Caracas', DATE '2027-07-25', DATE '2027-07-26')]',
+    'PK_EVENTO');
+  probar('PK', 'anclaje duplicado (mismo hito, latitud, longitud y altitud sobre el suelo)',
+    q'[INSERT INTO anclaje_de_ra (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito, latitud, longitud, altitud_sobre_suelo, azimut, inclinacion, rotacion, identificador_recurso_3d, radio_activacion_m, escala)
+       VALUES ('Distrito Capital', 'Libertador', 'Catedral', 'Plaza Bolívar de Caracas', 10.506100, -66.914600, 1.50, 10, 0, 0, 'recursos/ra/otro.glb', 20, 1)]',
+    'PK_ANCLAJE_DE_RA');
+
   -- RR-07 Escala de la evaluación (se comprueba la regla de la tabla; el visitante aún no importa)
   probar('RR-07', 'calificación de 6 estrellas',
     q'[INSERT INTO evaluacion (codigo_resena, fecha_emision, opinion, marca_verificacion, calificacion, seguridad_percibida, tipo_documento, numero_documento, id_objeto_evaluable)
@@ -144,6 +154,17 @@ BEGIN
   pkg_hito.registrar('Miranda', 'Chacao', 'Chacao', 'Hito de prueba con horario', 10.4971, -66.8531, 900, 'disponible', 0,
                      'Museo', '09:00-12:00|14:00-17:00');
   DBMS_OUTPUT.PUT_LINE('OK     alta de hito libre y de hito con dos horarios');
+
+  -- Un mismo hito admite varios anclajes (posición distinta) y eventos del mismo nombre con otra fecha de inicio
+  INSERT INTO anclaje_de_ra (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito, latitud, longitud, altitud_sobre_suelo, azimut, inclinacion, rotacion, identificador_recurso_3d, radio_activacion_m, escala)
+    VALUES ('Miranda', 'Chacao', 'Chacao', 'Hito de prueba libre', 10.4970, -66.8530, 1.00, 0, 0, 0, 'recursos/ra/prueba_a.glb', 25, 1);
+  INSERT INTO anclaje_de_ra (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito, latitud, longitud, altitud_sobre_suelo, azimut, inclinacion, rotacion, identificador_recurso_3d, radio_activacion_m, escala)
+    VALUES ('Miranda', 'Chacao', 'Chacao', 'Hito de prueba libre', 10.4970, -66.8530, 3.00, 90, 0, 0, 'recursos/ra/prueba_b.glb', 25, 1);
+  INSERT INTO evento (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito, nombre_evento, fecha_inicio, fecha_fin)
+    VALUES ('Miranda', 'Chacao', 'Chacao', 'Hito de prueba libre', 'Feria de prueba', DATE '2027-03-01', DATE '2027-03-02');
+  INSERT INTO evento (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito, nombre_evento, fecha_inicio, fecha_fin)
+    VALUES ('Miranda', 'Chacao', 'Chacao', 'Hito de prueba libre', 'Feria de prueba', DATE '2028-03-01', DATE '2028-03-02');
+  DBMS_OUTPUT.PUT_LINE('OK     dos anclajes en un mismo hito y dos eventos del mismo nombre con distinta fecha de inicio');
 
   -- Quitar un horario (queda otro) y una categoría (queda otra)
   pkg_hito.quitar_horario('Miranda', 'Chacao', 'Chacao', 'Hito de prueba con horario', '14:00', '17:00');

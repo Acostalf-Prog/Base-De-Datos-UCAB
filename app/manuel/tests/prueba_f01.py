@@ -48,6 +48,22 @@ def sim_consultar(rol, sql, binds=None):
         if frag in sql:
             raise exc
     s = " ".join(sql.split())
+    if s.startswith("WITH base AS"):                       # F-05 · realidad aumentada
+        if "COUNT(*) AS total FROM calculo" in s:
+            return [{"total": 12}]
+        def fila(i):
+            return dict(nombre_estado="Distrito Capital", nombre_municipio="Libertador",
+                        nombre_parroquia="Catedral", nombre_hito=f"Hito RA {i:02d} <b>",
+                        latitud=10.5062, longitud=-66.9147, altitud_sobre_suelo=1.5, azimut=45,
+                        inclinacion=10, rotacion=0, identificador_recurso_3d="modelo_plaza",
+                        radio_activacion_m=50, escala=1, distancia=35.2 + i)
+        if "FETCH NEXT" in s:
+            d = (binds or {}).get("desde", 0)
+            return [fila(i) for i in range(d, min(d + 10, 12))]
+        return [fila(0)]
+    if s.startswith("SELECT nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito FROM hito ORDER BY"):
+        return [dict(nombre_estado="Mérida", nombre_municipio="Libertador", nombre_parroquia="Milla",
+                     nombre_hito="Hito 01")]
     if s.startswith("SELECT COUNT(*) AS total FROM hito"):
         return [{"total": len(HITOS)}]
     if "FROM hito h" in s and "LISTAGG" in s:
@@ -344,7 +360,7 @@ def _():
 def _():
     FALLAR["DELETE FROM evento"] = error_oracle(41900, "ORA-41900: missing DELETE privilege on RUTAS.EVENTO")
     c, token = cliente("institucion")
-    r = c.post("/hito/accion/evento-eliminar", data=dict(K, csrf=token, nombre_evento="X"), follow_redirects=True)
+    r = c.post("/hito/accion/evento-eliminar", data=dict(K, csrf=token, nombre_evento="X", fecha_inicio="2027-01-05"), follow_redirects=True)
     assert "no tiene permiso" in r.get_data(as_text=True)
 
 
@@ -532,6 +548,213 @@ def _():
         assert n == firmas[nombre], f"{nombre}: {n} argumentos en la app, {firmas[nombre]} en el paquete"
 
 
+
+# ------------------------------------------------------------------ F-05 · realidad aumentada (M-05)
+ORIGEN = {"lat": "10.5061", "lon": "-66.9146", "elev": "920"}
+KA = dict(K, lat="10.5062", lon="-66.9147", alt="1.5")
+DATOS_ANCLAJE = dict(latitud="10.5062", longitud="-66.9147", altitud_sobre_suelo="1.5", azimut="45",
+                     inclinacion="10", rotacion="0", identificador_recurso_3d="modelo_plaza_bolivar",
+                     radio_activacion_m="50", escala="1.0")
+
+
+@prueba("F-05: /ra redirige a /ra/cercanos y sin parámetros solo muestra el formulario")
+def _():
+    c, _t = cliente()
+    r = c.get("/ra?lat=1&lon=2&elev=3")
+    assert r.status_code == 302 and "/ra/cercanos" in r.headers["Location"]
+    LOG.clear()
+    h = c.get("/ra/cercanos").get_data(as_text=True)
+    assert 'name="lat"' in h and 'name="lon"' in h and 'name="elev"' in h
+    assert "Consultar hitos cercanos" in h
+    assert 'name="radio"' not in h, "la Entrega 1 solo pide latitud, longitud y elevación"
+    assert not [x for x in sqls() if "anclaje_de_ra" in x]
+
+
+@prueba("F-05: consulta (solo lat/lon/elev), criterio distancia <= radio de activación, dos tablas y ficha")
+def _():
+    c, _t = cliente()
+    h = c.get("/ra/cercanos", query_string=ORIGEN).get_data(as_text=True)
+    sql, binds = buscar("FETCH NEXT")
+    assert set(binds) == {"lat", "lon", "elev", "desde", "cuantas"}, binds
+    assert binds["lat"] == 10.5061 and binds["lon"] == -66.9146 and binds["elev"] == 920.0
+    assert "distancia <= radio_activacion_m" in sql, "solo anclajes cuyo radio alcanza la posición"
+    assert "ASIN" in sql and "SQRT" in sql and not re.search(r"\b(SDO|ST)_\w+\s*\(", sql.upper()), \
+        "solo funciones numéricas estándar, sin extensiones espaciales"
+    assert "Hitos cercanos con anclaje de realidad aumentada (12)" in h
+    assert "Orientación de cada anclaje" in h and "Abrir ficha del hito (F-01)" in h
+    assert "Vista de cámara con reconstrucción 3D" in h
+    assert "Distancia (m)" in h and "Recurso 3D" in h and "Radio (m)" in h and "Azimut" in h and "Rotación" in h
+    assert "Hito RA 00 &lt;b&gt;" in h and "Hito RA 00 <b>" not in h, "escape HTML"
+    assert h.count("/hito?e=") >= 10 and "pagina=2" in h
+    assert "Gestión de anclajes de realidad aumentada" not in h, "el visitante no ve la gestión"
+    h2 = c.get("/ra/cercanos", query_string=dict(ORIGEN, pagina="2")).get_data(as_text=True)
+    assert "Hito RA 11" in h2 and "Hito RA 09" not in h2
+
+
+@prueba("F-05: coma decimal aceptada; orden por columna con lista blanca")
+def _():
+    c, _t = cliente()
+    c.get("/ra/cercanos", query_string=dict(ORIGEN, lat="10,5061", orden="radio", dir="desc"))
+    sql, binds = buscar("FETCH NEXT")
+    assert binds["lat"] == 10.5061 and "ORDER BY radio_activacion_m DESC" in sql
+
+
+@prueba("F-05: validación de entradas (rangos, números, vacíos) sin tocar la base")
+def _():
+    c, _t = cliente()
+    casos = [({"lat": "91", "lon": "-66", "elev": "10"}, "latitud"),
+             ({"lat": "10", "lon": "-181", "elev": "10"}, "longitud"),
+             ({"lat": "10", "lon": "-66", "elev": "99999"}, "elevación"),
+             ({"lat": "abc", "lon": "-66", "elev": "10"}, "número"),
+             ({"lat": "10", "lon": "-66"}, "elevación")]
+    for params, palabra in casos:
+        LOG.clear()
+        h = c.get("/ra/cercanos", query_string=params).get_data(as_text=True)
+        assert palabra in h and 'role="alert"' in h, (params, palabra)
+        assert not [x for x in sqls() if "anclaje_de_ra" in x], f"consultó con entrada inválida: {params}"
+
+
+@prueba("F-05: orden/tamaño inválidos y texto malicioso no llegan al SQL")
+def _():
+    c, _t = cliente()
+    ataque = "x'; DROP TABLE hito;--"
+    r = c.get("/ra/cercanos", query_string=dict(ORIGEN, orden=ataque, dir="desc;--", tamano="9999"))
+    assert r.status_code == 200
+    sql, binds = buscar("FETCH NEXT")
+    assert "DROP" not in sql and "x'" not in sql and "ORDER BY distancia ASC" in sql and binds["cuantas"] == 10
+    r = c.get("/ra/cercanos", query_string=dict(ORIGEN, lat="1; DROP TABLE hito"))
+    assert r.status_code == 200 and "DROP" not in " ".join(sqls())
+
+
+@prueba("F-05: JSON del visor (estructura, 400 sin origen, límite de filas)")
+def _():
+    c, _t = cliente()
+    r = c.get("/ra/cercanos.json", query_string=ORIGEN)
+    d = r.get_json()
+    x = d["resultados"][0]
+    assert r.status_code == 200 and d["origen"]["elev"] == 920.0
+    assert x["recurso_3d"] == "modelo_plaza" and x["radio_activacion_m"] == 50 and x["anclaje"]["azimut"] == 45
+    assert "/hito?e=" in x["ficha"] and buscar("FETCH FIRST")[1]["limite"] == 200
+    assert c.get("/ra/cercanos.json").status_code == 400
+    assert c.get("/ra/cercanos.json", query_string={"lat": "99", "lon": "1", "elev": "1"}).status_code == 400
+
+
+@prueba("F-05: error de Oracle -> mensaje amigable, sin traza")
+def _():
+    c, _t = cliente()
+    FALLAR["anclaje_de_ra"] = error_oracle(942, "ORA-00942: table or view does not exist")
+    r = c.get("/ra/cercanos", query_string=ORIGEN)
+    assert r.status_code == 500 and "traceback" not in r.get_data(as_text=True).lower()
+
+
+@prueba("F-05: la fórmula SQL de distancia coincide con la referencia (SQLite como calculadora)")
+def _():
+    import math
+    import sqlite3
+    con = sqlite3.connect(":memory:")
+    puntos = [((10.5061, -66.9146), (10.5062, -66.9147)), ((10.5061, -66.9146), (8.5897, -71.1561)),
+              ((10.5061, -66.9146), (10.5061, -66.9146)), ((0.0, 0.0), (0.0, 179.9999)),
+              ((-34.6, -58.4), (10.5, -66.9))]
+    for (la1, lo1), (la2, lo2) in puntos:
+        expr = consultas._haversine(la1, lo1, la2, lo2).replace("LEAST(", "min(").replace("POWER(", "pow(")
+        sql_val = con.execute("SELECT " + expr).fetchone()[0]
+        f1, f2 = math.radians(la1), math.radians(la2)
+        a = math.sin((f2 - f1) / 2) ** 2 + math.cos(f1) * math.cos(f2) * math.sin(math.radians(lo2 - lo1) / 2) ** 2
+        ref = 2 * consultas.RADIO_TERRESTRE_M * math.asin(min(1, math.sqrt(a)))
+        assert abs(sql_val - ref) < 1e-6, (la1, lo1, la2, lo2, sql_val, ref)
+    # Verificación independiente (aproximación plana): raíz(1,9164² + (4,2415·cos 9,55°)²) · 111,19 km/° ≈ 511,6 km
+    expr = consultas._haversine(10.5061, -66.9146, 8.5897, -71.1561).replace("LEAST(", "min(").replace("POWER(", "pow(")
+    km = con.execute("SELECT " + expr).fetchone()[0] / 1000
+    assert 509 < km < 514, km
+
+
+# ------------------------------------------------------------------ CRUD-05 · anclajes
+@prueba("CRUD-05: solo la institución gestiona anclajes (visitante y ente son redirigidos)")
+def _():
+    for rol in ("visitante", "ente"):
+        c, t = cliente(rol)
+        for ruta, metodo in (("/ra/nuevo", "get"), ("/ra/editar", "get")):
+            r = getattr(c, metodo)(ruta, query_string=KA)
+            assert r.status_code == 302, (rol, ruta)
+        r = c.post("/ra/eliminar", data=dict(KA, csrf=t))
+        assert r.status_code == 302
+        assert not [x for x, _b in LOG if x.startswith(("INSERT", "UPDATE", "DELETE"))], rol
+
+
+@prueba("CRUD-05: la institución ve la gestión en el visor y la ficha lista sus anclajes con acciones")
+def _():
+    c, _t = cliente("institucion")
+    h = c.get("/ra/cercanos", query_string=ORIGEN).get_data(as_text=True)
+    assert "Gestión de anclajes de realidad aumentada" in h and "Nuevo anclaje" in h
+    assert "Editar anclaje" in h and "Eliminar anclaje" in h
+    f = c.get("/hito", query_string=K).get_data(as_text=True)
+    assert "/ra/editar?" in f and "/ra/eliminar" in f and "/ra/nuevo?" in f
+    c2, _t2 = cliente("visitante")
+    f2 = c2.get("/hito", query_string=K).get_data(as_text=True)
+    assert "/ra/editar?" not in f2 and "/ra/eliminar" not in f2
+
+
+@prueba("CRUD-05: crear anclaje (INSERT con binds, advertencia geográfica y redirección segura)")
+def _():
+    c, t = cliente("institucion")
+    clave = "~~".join(K[x] for x in ("e", "m", "p", "h"))
+    r = c.post("/ra/nuevo", data=dict(DATOS_ANCLAJE, hito=clave, csrf=t, next="/ra/cercanos?lat=1"))
+    assert r.status_code == 302 and r.headers["Location"].endswith("/ra/cercanos?lat=1")
+    sql, binds = buscar("INSERT INTO anclaje_de_ra")
+    assert binds["e"] == K["e"] and binds["h"] == K["h"] and str(binds["escala"]) == "1.0"
+    assert binds["identificador_recurso_3d"] == "modelo_plaza_bolivar"
+    r = c.post("/ra/nuevo", data=dict(DATOS_ANCLAJE, hito=clave, csrf=t, next="//evil.com"))
+    assert "evil.com" not in r.headers["Location"], "redirección abierta"
+
+
+@prueba("CRUD-05: crear anclaje sin hito o con número inválido muestra error y conserva lo escrito")
+def _():
+    c, t = cliente("institucion")
+    h = c.post("/ra/nuevo", data=dict(DATOS_ANCLAJE, hito="", csrf=t)).get_data(as_text=True)
+    assert "Seleccione el hito" in h and 'value="modelo_plaza_bolivar"' in h
+    clave = "~~".join(K[x] for x in ("e", "m", "p", "h"))
+    h = c.post("/ra/nuevo", data=dict(DATOS_ANCLAJE, hito=clave, csrf=t, azimut="abc")).get_data(as_text=True)
+    assert "azimut" in h and not [x for x, _b in LOG if x.startswith("INSERT")]
+    # un valor fuera de rango lo rechaza la base (RR-06) y se traduce
+    FALLAR["INSERT INTO anclaje_de_ra"] = error_oracle(
+        2290, "ORA-02290: check constraint (RUTAS.CK_ANCLAJE_ANGULOS) violated")
+    h = c.post("/ra/nuevo", data=dict(DATOS_ANCLAJE, hito=clave, csrf=t, azimut="400")).get_data(as_text=True)
+    assert "RR-06" in h
+
+
+@prueba("CRUD-05: editar anclaje identifica la fila por su clave anterior (hito + lat + lon + altitud)")
+def _():
+    c, t = cliente("institucion")
+    h = c.get("/ra/editar", query_string=KA).get_data(as_text=True)
+    assert 'name="azimut"' in h and 'value="asset://plaza"' in h
+    r = c.post("/ra/editar", data=dict(KA, **dict(DATOS_ANCLAJE, latitud="10.5070"), csrf=t))
+    assert r.status_code == 302
+    sql, binds = buscar("UPDATE anclaje_de_ra")
+    assert "latitud = :lat AND longitud = :lon AND altitud_sobre_suelo = :alt" in sql
+    assert str(binds["lat"]) == "10.5062" and str(binds["n_latitud"]) == "10.5070"
+    assert c.get("/ra/editar", query_string=K).status_code == 404, "sin clave del anclaje"
+
+
+@prueba("CRUD-05: eliminar anclaje exige CSRF y borra solo la fila identificada")
+def _():
+    c, t = cliente("institucion")
+    assert c.post("/ra/eliminar", data=KA).status_code == 400, "sin CSRF"
+    r = c.post("/ra/eliminar", data=dict(KA, csrf=t))
+    assert r.status_code == 302
+    sql, binds = buscar("DELETE FROM anclaje_de_ra")
+    assert "altitud_sobre_suelo = :alt" in sql and str(binds["alt"]) == "1.5"
+
+
+@prueba("CRUD-01: el evento se identifica por hito, nombre y fecha de inicio (Entrega 1)")
+def _():
+    c, t = cliente("institucion")
+    c.post("/hito/accion/evento-eliminar", data=dict(K, csrf=t, nombre_evento="Feria", fecha_inicio="2027-01-05"))
+    sql, binds = buscar("DELETE FROM evento")
+    assert "fecha_inicio = :ini" in sql and str(binds["ini"]) == "2027-01-05"
+    h = c.get("/hito", query_string=K).get_data(as_text=True)
+    assert 'name="fecha_inicio" value="2027-12-20"' in h or 'name="fecha_inicio" value="2026-12-20"' in h
+
+
 # ------------------------------------------------------------------ sintaxis SQL (sqlglot, si está instalado)
 @prueba("Sintaxis SQL de todas las consultas ejecutadas (sqlglot, dialecto Oracle)")
 def _():
@@ -552,6 +775,14 @@ def _():
                           ("evento-eliminar", {"nombre_evento": "e"})):
         c.post(f"/hito/accion/{accion}", data=dict(K, csrf=token, **extra))
     c.get("/auditoria")
+    c.get("/ra/cercanos", query_string={"lat": "10.5", "lon": "-66.9", "elev": "900", "orden": "radio", "dir": "desc"})
+    c.get("/ra/cercanos.json", query_string={"lat": "10.5", "lon": "-66.9", "elev": "900"})
+    c.get("/ra/editar", query_string=dict(K, lat="10.5", lon="-66.9", alt="1"))
+    c.get("/ra/nuevo")
+    claveh = "~~".join(K[x] for x in ("e", "m", "p", "h"))
+    c.post("/ra/nuevo", data=dict(DATOS_ANCLAJE, hito=claveh, csrf=token))
+    c.post("/ra/editar", data=dict(K, lat="10.5", lon="-66.9", alt="1", **DATOS_ANCLAJE, csrf=token))
+    c.post("/ra/eliminar", data=dict(K, lat="10.5", lon="-66.9", alt="1", csrf=token))
     revisadas = 0
     for sql in set(sqls()):
         if sql.lstrip().upper().startswith("BEGIN"):

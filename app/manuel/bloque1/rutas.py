@@ -6,11 +6,17 @@ Rutas web del módulo F-01 «Ficha integral de hitos» (Bloque 1).
   GET  /hito?e=&m=&p=&h=         ficha integral del hito (reporte RC-01)
   GET/POST /hito/nuevo           registrar un hito (solo institución; usa PKG_HITO)
   POST /hito/accion/<nombre>     modificar o eliminar (solo institución)
+  GET  /ra/cercanos              F-05 · anclajes de RA cuyo radio alcanza una posición (reporte RC-05, mockup M-05)
+  GET  /ra/cercanos.json         los mismos resultados en JSON, para el visor de RA del teléfono
+  GET/POST /ra/nuevo             CRUD-05 · nuevo anclaje (solo institución)
+  GET/POST /ra/editar            CRUD-05 · editar anclaje (solo institución)
+  POST /ra/eliminar              CRUD-05 · eliminar anclaje (solo institución)
   GET  /auditoria                reglas de negocio que la base detecta rotas (institución y ente)
   POST /rol                      cambiar el actor de la sesión (integración con el login de Alonso)
 """
 import csv
 import io
+from decimal import Decimal
 
 import oracledb
 from flask import (Response, abort, flash, jsonify, redirect, render_template, request,
@@ -68,6 +74,12 @@ def filtro_num(valor):
     valor = float(valor)
     texto = f"{valor:.0f}" if valor == int(valor) else f"{valor:.2f}".rstrip("0").rstrip(".")
     return texto.replace(".", ",")      # coma decimal, como se escribe en español
+
+
+@bp.app_template_filter("b1_clave_num")
+def filtro_clave_num(valor):
+    """Número tal como se envía en un campo oculto para identificar una fila (sin notación científica)."""
+    return format(Decimal(repr(float(valor))), "f")
 
 
 @bp.before_request
@@ -210,7 +222,7 @@ def ficha():
         aviso_geo=geografia.advertencia(hito["latitud"], hito["longitud"], guardado=False),
         horarios=q.horarios(rol, k), categorias_hito=q.categorias_del_hito(rol, k),
         custodia=q.custodia(rol, k) if rol in ("institucion", "ente") else None,
-        eventos=q.eventos(rol, k), anclaje=q.anclaje(rol, k),
+        eventos=q.eventos(rol, k), anclajes=q.anclajes(rol, k),
         evaluaciones=q.resumen_evaluaciones(rol, hito["id_objeto_evaluable"]),
         rutas=rutas,
         todas_categorias=q.categorias(rol) if rol == "institucion" else [])
@@ -322,13 +334,13 @@ def _a_evento_crear(rol, k, f):
 
 def _a_evento_eliminar(rol, k, f):
     nombre = fm.texto(f, "nombre_evento", "el evento")
-    q.eliminar_evento(rol, k, nombre)
+    q.eliminar_evento(rol, k, nombre, fm.fecha(f, "fecha_inicio", "la fecha de inicio del evento"))
     return f"Evento «{nombre}» eliminado."
 
 
 def _a_eliminar(rol, k, f):
     q.eliminar_hito(rol, k)
-    return f"Hito «{k[3]}» eliminado junto con sus categorías, horarios, eventos, anclaje y custodias."
+    return f"Hito «{k[3]}» eliminado junto con sus categorías, horarios, eventos, anclajes y custodias."
 
 
 ACCIONES = {
@@ -361,6 +373,197 @@ def accion(nombre):
     if nombre == "eliminar" and exito:
         return redirect(url_for("bloque1.hitos"))
     return redirect(url_for("bloque1.ficha", e=k[0], m=k[1], p=k[2], h=k[3]))
+
+
+# ---------------------------------------------------------------- auditoría y apoyo
+
+# ---------------------------------------------------------------- F-05 · realidad aumentada (M-05)
+
+def _leer_origen(args):
+    """
+    Lee y valida la posición de origen (latitud, longitud y elevación).
+    Devuelve (origen, mensaje_de_error). Sin parámetros no hay consulta: (None, None).
+    """
+    if not any((args.get(c) or "").strip() for c in ("lat", "lon", "elev")):
+        return None, None
+    try:
+        lat = fm.decimal(args, "lat", "la latitud")
+        lon = fm.decimal(args, "lon", "la longitud")
+        elev = fm.decimal(args, "elev", "la elevación")
+    except ValueError as exc:
+        return None, str(exc)
+    if not (-90 <= lat <= 90):
+        return None, "La latitud debe estar entre -90 y 90 grados."
+    if not (-180 <= lon <= 180):
+        return None, "La longitud debe estar entre -180 y 180 grados."
+    if not (-500 <= elev <= 9000):
+        return None, "La elevación debe estar entre -500 y 9000 metros sobre el nivel del mar."
+    return dict(lat=float(lat), lon=float(lon), elev=float(elev)), None
+
+
+@bp.route("/ra")
+def ra_inicio():
+    return redirect(url_for("bloque1.realidad_aumentada", **request.args.to_dict()))
+
+
+@bp.route("/ra/cercanos")
+def realidad_aumentada():
+    rol = rol_actual()
+    origen, error = _leer_origen(request.args)
+    orden = request.args.get("orden", q.ORDEN_RA_POR_DEFECTO)
+    if orden not in q.ORDEN_RA:
+        orden = q.ORDEN_RA_POR_DEFECTO
+    direccion = "desc" if request.args.get("dir") == "desc" else "asc"
+    tamano = _entero(request.args.get("tamano"), config.PAGINA_POR_DEFECTO)
+    if tamano not in config.TAMANOS_PAGINA:
+        tamano = config.PAGINA_POR_DEFECTO
+    pagina = _entero(request.args.get("pagina"), 1)
+
+    filas, total, aviso_geo = [], 0, None
+    if origen:
+        filas, total, pagina = q.ra_cercanos(rol, origen, orden, direccion, pagina, tamano)
+        aviso_geo = geografia.advertencia(origen["lat"], origen["lon"], guardado=False)
+        if aviso_geo:
+            aviso_geo = aviso_geo.replace(" Verifique que no sea un error de digitación.",
+                                          " Verifique que la posición de origen sea correcta.")
+    paginas = max(1, -(-total // tamano))
+    return render_template(
+        "bloque1/ra.html", filas=filas, total=total, pagina=pagina, paginas=paginas,
+        ventana=_ventana(pagina, paginas), tamano=tamano, orden=orden, direccion=direccion,
+        error=error, consultado=bool(origen), origen=request.args, aviso_geo=aviso_geo,
+        desde=(pagina - 1) * tamano + 1 if total else 0, hasta=min(pagina * tamano, total))
+
+
+@bp.route("/ra/cercanos.json")
+def realidad_aumentada_json():
+    origen, error = _leer_origen(request.args)
+    if origen is None:
+        return jsonify(error=error or "Indique lat, lon y elev."), 400
+    filas = q.ra_cercanos_todos(rol_actual(), origen)
+    return jsonify(origen=origen, resultados=[dict(
+        hito=f["nombre_hito"], estado=f["nombre_estado"], municipio=f["nombre_municipio"],
+        parroquia=f["nombre_parroquia"], distancia_m=float(f["distancia"]),
+        recurso_3d=f["identificador_recurso_3d"], escala=float(f["escala"]),
+        radio_activacion_m=float(f["radio_activacion_m"]),
+        anclaje=dict(lat=float(f["latitud"]), lon=float(f["longitud"]),
+                     altitud_sobre_suelo_m=float(f["altitud_sobre_suelo"]), azimut=float(f["azimut"]),
+                     inclinacion=float(f["inclinacion"]), rotacion=float(f["rotacion"])),
+        ficha=url_for("bloque1.ficha", e=f["nombre_estado"], m=f["nombre_municipio"],
+                      p=f["nombre_parroquia"], h=f["nombre_hito"]),
+    ) for f in filas])
+
+
+# ---------------------------------------------------------------- CRUD-05 · anclajes de RA
+
+SEPARADOR_HITO = "~~"
+
+
+def _destino_seguro(valor, por_defecto):
+    return valor if valor.startswith("/") and not valor.startswith("//") else por_defecto
+
+
+def _leer_anclaje(f):
+    return dict(
+        latitud=fm.decimal(f, "latitud", "la latitud del anclaje"),
+        longitud=fm.decimal(f, "longitud", "la longitud del anclaje"),
+        altitud_sobre_suelo=fm.decimal(f, "altitud_sobre_suelo", "la altitud sobre el suelo"),
+        azimut=fm.decimal(f, "azimut", "el azimut"),
+        inclinacion=fm.decimal(f, "inclinacion", "la inclinación"),
+        rotacion=fm.decimal(f, "rotacion", "la rotación"),
+        identificador_recurso_3d=fm.texto(f, "identificador_recurso_3d", "el identificador del recurso 3D"),
+        radio_activacion_m=fm.decimal(f, "radio_activacion_m", "el radio de activación"),
+        escala=fm.decimal(f, "escala", "la escala"))
+
+
+def _clave_anterior(valores):
+    return tuple(fm.decimal(valores, c, "la clave del anclaje") for c in ("lat", "lon", "alt"))
+
+
+@bp.route("/ra/nuevo", methods=["GET", "POST"])
+@requiere_rol("institucion")
+def anclaje_nuevo():
+    rol = rol_actual()
+    fuente = request.form if request.method == "POST" else request.args
+    destino = _destino_seguro(fuente.get("next", ""), url_for("bloque1.realidad_aumentada"))
+    if request.method == "POST":
+        try:
+            partes = (request.form.get("hito") or "").split(SEPARADOR_HITO)
+            if len(partes) != 4 or not all(partes):
+                raise ValueError("Seleccione el hito al que se ancla el recurso.")
+            k, datos = tuple(partes), _leer_anclaje(request.form)
+            q.crear_anclaje(rol, k, datos)
+            flash(f"Anclaje de «{k[3]}» creado correctamente.", "ok")
+            aviso = geografia.advertencia(datos["latitud"], datos["longitud"])
+            if aviso:
+                flash(aviso, "advertencia")
+            return redirect(destino)
+        except ValueError as exc:
+            flash(str(exc), "regla")
+        except oracledb.Error as exc:
+            texto, tipo = mensaje_amigable(exc)
+            flash(texto, tipo)
+    previo = request.form.get("hito") or SEPARADOR_HITO.join(
+        (request.args.get(c) or "") for c in ("e", "m", "p", "h"))
+    return render_template("bloque1/anclaje_form.html", modo="nuevo", hitos=q.hitos_para_seleccion(rol),
+                           v=request.form if request.method == "POST" else {}, hito_sel=previo,
+                           separador=SEPARADOR_HITO, destino=destino)
+
+
+@bp.route("/ra/editar", methods=["GET", "POST"])
+@requiere_rol("institucion")
+def anclaje_editar():
+    rol = rol_actual()
+    fuente = request.form if request.method == "POST" else request.args
+    try:
+        k = fm.clave_hito(fuente)
+        anterior = _clave_anterior(fuente)
+    except ValueError:
+        abort(404)
+    destino = _destino_seguro(fuente.get("next", ""), url_for("bloque1.ficha", e=k[0], m=k[1], p=k[2], h=k[3]))
+    if request.method == "POST":
+        try:
+            datos = _leer_anclaje(request.form)
+            if q.actualizar_anclaje(rol, k, anterior, datos)[0] == 0:
+                raise ValueError("El anclaje ya no existe (pudo ser modificado o eliminado por otro usuario).")
+            flash("Anclaje actualizado correctamente.", "ok")
+            aviso = geografia.advertencia(datos["latitud"], datos["longitud"])
+            if aviso:
+                flash(aviso, "advertencia")
+            return redirect(destino)
+        except ValueError as exc:
+            flash(str(exc), "regla")
+        except oracledb.Error as exc:
+            texto, tipo = mensaje_amigable(exc)
+            flash(texto, tipo)
+        valores = request.form
+    else:
+        actual = q.obtener_anclaje(rol, k, *anterior)
+        if actual is None:
+            abort(404)
+        valores = {c: (filtro_clave_num(v) if not isinstance(v, str) else v) for c, v in actual.items()}
+    return render_template("bloque1/anclaje_form.html", modo="editar", k=k, anterior=anterior, v=valores,
+                           destino=destino)
+
+
+@bp.route("/ra/eliminar", methods=["POST"])
+@requiere_rol("institucion")
+def anclaje_eliminar():
+    try:
+        k = fm.clave_hito(request.form)
+        clave = _clave_anterior(request.form)
+    except ValueError:
+        abort(404)
+    destino = _destino_seguro(request.form.get("next", ""), url_for("bloque1.ficha", e=k[0], m=k[1], p=k[2], h=k[3]))
+    try:
+        if q.eliminar_anclaje(rol_actual(), k, *clave)[0] == 0:
+            raise ValueError("El anclaje ya no existe.")
+        flash(f"Anclaje de «{k[3]}» eliminado.", "ok")
+    except ValueError as exc:
+        flash(str(exc), "regla")
+    except oracledb.Error as exc:
+        texto, tipo = mensaje_amigable(exc)
+        flash(texto, tipo)
+    return redirect(destino)
 
 
 # ---------------------------------------------------------------- auditoría y apoyo

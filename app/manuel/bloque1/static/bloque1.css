@@ -110,3 +110,19 @@ input:focus,select:focus{outline:2px solid #8bc3d0;border-color:var(--marca)}
   .barra,.pie,.noimprimir,.acciones,.migas{display:none!important}
   body{background:#fff} .panel{break-inside:avoid;border-color:#bbb}
 }
+
+/* F-05 · visor de realidad aumentada (M-05) y CRUD-05 */
+.subtitulo{font-size:1.05rem;margin:.9rem 0 .4rem}
+.ra-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:1.2rem;align-items:start}
+@media (max-width:900px){.ra-layout{grid-template-columns:1fr}}
+.fila-ra{cursor:pointer}
+.tabla tbody tr.fila-ra.sel{background:#e3eef2;outline:2px solid var(--marca)}
+.camara{border:1px solid var(--linea);border-radius:var(--radio);overflow:hidden;background:var(--panel)}
+.camara svg{display:block;width:100%;height:auto}
+.camara-leyenda{padding:.5rem .7rem;font-size:.85rem;color:var(--suave);border-top:1px solid var(--linea)}
+.boton.bloque{display:block;text-align:center;margin:.7rem 0}
+.boton[aria-disabled="true"]{opacity:.5;pointer-events:none}
+.boton.peligro{background:var(--mal-t);color:#fff;border-color:var(--mal-t)}
+.gestion-ra{background:#fdf6e3;border-color:#f0d68f;margin-top:1.2rem}
+.gestion-ra .acciones{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+a.mini{display:inline-block;font-size:.8rem;padding:.15rem .5rem;border:1px solid var(--linea);border-radius:6px}

@@ -12,6 +12,7 @@
     <a class="marca" href="{{ url_for('bloque1.hitos') }}">RutasVenezuela <span>Bloque 1 · Territorio y lugares</span></a>
     <nav>
       <a href="{{ url_for('bloque1.hitos') }}">Hitos</a>
+      <a href="{{ url_for('bloque1.realidad_aumentada') }}">Realidad aumentada</a>
       {% if rol == 'institucion' %}<a href="{{ url_for('bloque1.nuevo') }}">Registrar hito</a>{% endif %}
       {% if rol in ('institucion', 'ente') %}<a href="{{ url_for('bloque1.auditoria') }}">Auditoría de reglas</a>{% endif %}
     </nav>

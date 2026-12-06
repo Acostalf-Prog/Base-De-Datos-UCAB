@@ -90,7 +90,7 @@
             <td><span class="insignia {{ {'en curso': 'bien', 'próximo': 'aviso', 'finalizado': 'neutra'}[ev.situacion] }}">{{ ev.situacion }}</span></td>
             {% if rol == 'institucion' %}<td class="der">
               <form method="post" action="{{ url_for('bloque1.accion', nombre='evento-eliminar') }}" onsubmit="return confirm('¿Eliminar este evento?')">
-                {{ campos_clave() }}<input type="hidden" name="nombre_evento" value="{{ ev.nombre_evento }}">
+                {{ campos_clave() }}<input type="hidden" name="nombre_evento" value="{{ ev.nombre_evento }}"><input type="hidden" name="fecha_inicio" value="{{ ev.fecha_inicio.strftime('%Y-%m-%d') }}">
                 <button class="mini peligro" type="submit">Eliminar</button></form></td>{% endif %}
         </tr>
       {% else %}<tr><td colspan="5" class="vacio">Este hito no tiene eventos registrados.</td></tr>
@@ -99,23 +99,32 @@
     </table>
   </section>
 
-  <section class="panel">
+  <section class="panel ancho">
     <h2>Realidad aumentada</h2>
-    {% if anclaje %}
-      <dl class="datos">
-        <dt>Recurso 3D</dt><dd class="corto">{{ anclaje.identificador_recurso_3d }}</dd>
-        <dt>Posición</dt><dd>{{ anclaje.latitud|b1_coord }}, {{ anclaje.longitud|b1_coord }}</dd>
-        <dt>Altitud sobre el suelo</dt><dd>{{ anclaje.altitud_sobre_suelo|b1_num }} m</dd>
-        <dt>Azimut / inclinación / rotación</dt><dd>{{ anclaje.azimut|b1_num }}° / {{ anclaje.inclinacion|b1_num }}° / {{ anclaje.rotacion|b1_num }}°</dd>
-        <dt>Radio de activación</dt><dd>{{ anclaje.radio_activacion_m|b1_num }} m</dd>
-        <dt>Escala</dt><dd>{{ anclaje.escala|b1_num }}</dd>
-      </dl>
+    {% if anclajes %}
+      <div class="tabla-caja"><table class="tabla chica"><thead><tr><th>Recurso 3D</th><th>Posición</th><th class="num">Alt. suelo (m)</th><th>Azimut / incl. / rot.</th><th class="num">Radio (m)</th><th class="num">Escala</th>{% if rol == 'institucion' %}<th></th>{% endif %}</tr></thead><tbody>
+      {% for a in anclajes %}
+        <tr><td class="corto">{{ a.identificador_recurso_3d }}</td>
+            <td>{{ a.latitud|b1_coord }}, {{ a.longitud|b1_coord }}</td>
+            <td class="num">{{ a.altitud_sobre_suelo|b1_num }}</td>
+            <td>{{ a.azimut|b1_num }}° / {{ a.inclinacion|b1_num }}° / {{ a.rotacion|b1_num }}°</td>
+            <td class="num">{{ a.radio_activacion_m|b1_num }}</td><td class="num">{{ a.escala|b1_num }}</td>
+            {% if rol == 'institucion' %}<td class="der">
+              <a class="mini" href="{{ url_for('bloque1.anclaje_editar', e=k[0], m=k[1], p=k[2], h=k[3], lat=a.latitud|b1_clave_num, lon=a.longitud|b1_clave_num, alt=a.altitud_sobre_suelo|b1_clave_num, next=request.full_path.rstrip('?')) }}">Editar</a>
+              <form method="post" action="{{ url_for('bloque1.anclaje_eliminar') }}" style="display:inline" onsubmit="return confirm('¿Eliminar este anclaje?')">
+                {{ campos_clave() }}<input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+                <input type="hidden" name="lat" value="{{ a.latitud|b1_clave_num }}"><input type="hidden" name="lon" value="{{ a.longitud|b1_clave_num }}"><input type="hidden" name="alt" value="{{ a.altitud_sobre_suelo|b1_clave_num }}">
+                <button class="mini peligro" type="submit">Eliminar</button></form></td>{% endif %}
+        </tr>
+      {% endfor %}
+      </tbody></table></div>
     {% else %}
       <p class="menor">Este hito aún no tiene un anclaje de realidad aumentada.</p>
     {% endif %}
+    {% if rol == 'institucion' %}<p><a class="boton secundario" href="{{ url_for('bloque1.anclaje_nuevo', e=k[0], m=k[1], p=k[2], h=k[3], next=request.full_path.rstrip('?')) }}">Nuevo anclaje</a></p>{% endif %}
   </section>
 
-  <section class="panel">
+  <section class="panel ancho">
     <h2>Rutas que lo incluyen</h2>
     {% if rutas is none %}
       <p class="menor">Esta sección se activa cuando las tablas de rutas (Bloque 2) estén creadas y autorizadas para su rol.</p>
@@ -223,7 +232,7 @@
     </form>
 
     <form class="formulario zona-peligro" method="post" action="{{ url_for('bloque1.accion', nombre='eliminar') }}"
-          onsubmit="return confirm('Se eliminará el hito con sus categorías, horarios, eventos, anclaje y custodias. ¿Continuar?')">
+          onsubmit="return confirm('Se eliminará el hito con sus categorías, horarios, eventos, anclajes y custodias. ¿Continuar?')">
       {{ campos_clave() }}
       <h3>Eliminar el hito</h3>
       <p class="menor">Se rechaza si el hito tiene evaluaciones o forma parte de una ruta.</p>
