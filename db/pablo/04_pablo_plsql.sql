@@ -1310,6 +1310,8 @@ CREATE OR REPLACE PACKAGE BODY pkg_b2_infraestructura AS
       p_estado, p_municipio, p_nombre, p_tipo,
       p_condicion_terreno, p_estado_via, v_id
     );
+
+    crear_tramo(p_estado, p_municipio, p_nombre, 1);
   EXCEPTION
     WHEN OTHERS THEN
       ROLLBACK TO b2_crear_via;
@@ -1404,12 +1406,20 @@ CREATE OR REPLACE PACKAGE BODY pkg_b2_infraestructura AS
        AND nombre_municipio = p_municipio
        AND nombre_via = p_nombre_via
        AND numero_tramo = p_numero_tramo;
-    g_eliminando_tramo := FALSE;
 
+    UPDATE tramo_de_via
+       SET numero_tramo = numero_tramo - 1
+     WHERE nombre_estado = p_estado
+       AND nombre_municipio = p_municipio
+       AND nombre_via = p_nombre_via
+       AND numero_tramo > p_numero_tramo;
+
+    pkg_b2_integridad.validar_tramos(p_estado, p_municipio, p_nombre_via);
     IF v_id IS NOT NULL THEN
       DELETE FROM elemento_afectable
        WHERE id_elemento_afectable = v_id;
     END IF;
+    g_eliminando_tramo := FALSE;
   EXCEPTION
     WHEN OTHERS THEN
       g_eliminando_tramo := FALSE;
@@ -1807,7 +1817,8 @@ COMPOUND TRIGGER
 
   AFTER STATEMENT IS
   BEGIN
-    IF NOT pkg_b2_infraestructura.eliminacion_via THEN
+    IF NOT pkg_b2_infraestructura.eliminacion_via
+       AND NOT pkg_b2_infraestructura.eliminacion_tramo THEN
       FOR i IN 1 .. g_claves.COUNT LOOP
         pkg_b2_integridad.validar_tramos(
           g_claves(i).estado, g_claves(i).municipio, g_claves(i).nombre);

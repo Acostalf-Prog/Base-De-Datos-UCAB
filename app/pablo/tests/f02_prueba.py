@@ -7,7 +7,7 @@ sys.path.insert(0, str(RAIZ))
 
 import oracledb  # noqa: E402
 import run_pablo  # noqa: E402
-from bloque2 import db, consultas, rutas  # noqa: E402
+from bloque2 import db, f02_consultas as consultas, f02_rutas as rutas  # noqa: E402
 
 LOG = []
 FALLAR = {}

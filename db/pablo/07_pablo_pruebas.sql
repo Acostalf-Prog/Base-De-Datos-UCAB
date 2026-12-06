@@ -317,6 +317,30 @@ BEGIN
           AND nombre_ruta = 'Casco Histórico'
           AND orden IN (1, 2)]');
 
+  probar_valida('reordenamiento de tramos sin romper la secuencia RR-15',
+    q'[UPDATE tramo_de_via
+          SET numero_tramo = CASE numero_tramo
+            WHEN 1 THEN 2 WHEN 2 THEN 1 ELSE numero_tramo END
+        WHERE nombre_estado = 'Distrito Capital'
+          AND nombre_municipio = 'Libertador'
+          AND nombre_via = 'Avenida Universidad'
+          AND numero_tramo IN (1, 2)]');
+
+  probar_valida('eliminación de un tramo intermedio con renumeración consecutiva',
+    q'[BEGIN
+         pkg_b2_infraestructura.eliminar_tramo(
+           'Distrito Capital', 'Libertador', 'Calle Oeste 2', 1);
+       END;]');
+
+  probar_valida('creación de vía con su primer tramo consecutivo',
+    q'[BEGIN
+         pkg_b2_infraestructura.crear_via(
+           'Distrito Capital', 'Libertador', 'Vía temporal F06',
+           'calle', 'Asfalto', 'habilitada');
+         pkg_b2_integridad.validar_tramos(
+           'Distrito Capital', 'Libertador', 'Vía temporal F06');
+       END;]');
+
   probar_valida('incidencia con detección con hora y fecha estimada el mismo día (RR-18)',
     q'[INSERT INTO incidencia (
          estado, severidad, narrativa, fecha_hora_deteccion,

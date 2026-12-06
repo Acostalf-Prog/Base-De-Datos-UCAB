@@ -8,4 +8,5 @@ bp = Blueprint(
     static_url_path="/static/bloque2",
 )
 
-from . import rutas  # noqa: E402,F401
+from . import f02_rutas  # noqa: E402,F401
+from . import f06_rutas  # noqa: E402,F401

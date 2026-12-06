@@ -228,7 +228,8 @@ CREATE TABLE tramo_de_via (
   numero_tramo           NUMBER(5)     NOT NULL,
   id_elemento_afectable  NUMBER(10),
   CONSTRAINT pk_tramo_de_via PRIMARY KEY
-    (nombre_estado, nombre_municipio, nombre_via, numero_tramo),
+    (nombre_estado, nombre_municipio, nombre_via, numero_tramo)
+    DEFERRABLE INITIALLY DEFERRED,
   CONSTRAINT uk_tramo_elem_afectable UNIQUE (id_elemento_afectable),
   CONSTRAINT fk_tramo_via FOREIGN KEY (nombre_estado, nombre_municipio, nombre_via)
     REFERENCES via (nombre_estado, nombre_municipio, nombre_via),

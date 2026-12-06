@@ -90,5 +90,5 @@ GRANT INSERT ON rutas.ruta_fija TO rol_ente_turismo;
 GRANT INSERT, UPDATE, DELETE ON rutas.compone      TO rol_ente_turismo;
 GRANT INSERT, DELETE         ON rutas.tematiza     TO rol_ente_turismo;
 GRANT INSERT, DELETE         ON rutas.acompana     TO rol_ente_turismo;
-GRANT INSERT, DELETE         ON rutas.se_despliega TO rol_ente_turismo;
+GRANT INSERT, DELETE         ON rutas.se_despliega TO rol_institucion, rol_ente_turismo;
 

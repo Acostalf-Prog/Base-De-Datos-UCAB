@@ -10,7 +10,7 @@ from flask import (Response, abort, flash, jsonify, redirect, render_template,
 
 import config
 from . import bp
-from . import consultas as q
+from . import f02_consultas as q
 from .errores import mensaje_amigable
 from .seguridad import rol_actual, requiere_rol, token_csrf, verificar_csrf
 
@@ -151,7 +151,7 @@ def rutas():
         guias = q.guias(rol, k_seleccion)
         recorridos = q.recorridos(rol, k_seleccion)
     return render_template(
-        "bloque2/rutas.html", filas=filas, total=total, pagina=pagina,
+        "bloque2/f02_rutas.html", filas=filas, total=total, pagina=pagina,
         paginas=paginas, ventana=_ventana(pagina, paginas),
         tamano=tamano, tamanos=config.TAMANOS_PAGINA,
         orden=orden, direccion=direccion, filtros=filtros,
@@ -195,7 +195,7 @@ def reporte_rc02():
         guias = q.guias(rol, k)
         recorridos = q.recorridos(rol, k)
     return render_template(
-        "bloque2/reporte_rc02.html", filas=filas, total=total,
+        "bloque2/f02_reporte_rc02.html", filas=filas, total=total,
         pagina=pagina, paginas=paginas, ventana=_ventana(pagina, paginas),
         tamano=tamano, orden=orden, direccion=direccion, filtros=filtros,
         desde=(pagina - 1) * tamano + 1 if total else 0,
@@ -235,7 +235,7 @@ def ficha():
     if ruta is None:
         abort(404)
     return render_template(
-        "bloque2/ficha.html", ruta=ruta, k=k,
+        "bloque2/f02_ficha.html", ruta=ruta, k=k,
         categorias=q.categorias_ruta(rol_actual(), k),
         todas_categorias=q.categorias(rol_actual()),
         composicion=q.composicion(rol_actual(), k),
@@ -412,7 +412,7 @@ def nueva():
             texto, tipo = mensaje_amigable(exc)
             flash(texto, tipo)
     return render_template(
-        "bloque2/nueva.html", tipo=tipo, v=request.form,
+        "bloque2/f02_nueva.html", tipo=tipo, v=request.form,
         estados=q.estados(rol), municipios=q.municipios(rol),
         categorias=q.categorias(rol),
         seleccionadas=set(request.form.getlist("categorias")))

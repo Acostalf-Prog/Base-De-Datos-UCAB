@@ -1,4 +1,4 @@
-# Modulo web del Bloque 2 · F-02 «Filtrado regional y tematico de rutas»
+# Modulo web del Bloque 2 · F-02 y F-06
 Autoría: Pablo Morillo · RutasVenezuela · Sistemas de Bases de Datos (INFO-02012), UCAB.
 
 ## Incluye
@@ -7,8 +7,11 @@ Autoría: Pablo Morillo · RutasVenezuela · Sistemas de Bases de Datos (INFO-02
 - `/ruta`: ficha integral de una ruta con composición, vías, categorías, guías e historial.
 - `/ruta/nueva`: creación de rutas fijas por el ente y rutas dinámicas por el visitante.
 - `/ruta/accion/<nombre>`: edición, gestión de puntos, categorías, adscripción de guías y registro de recorridos según el rol.
+- `/reporte/rc-06`: paradas conectadas a las vías de una ruta, disponibilidad, incidencias activas y elegibilidad como transbordo.
+- `/transbordos`: CRUD-06 de vías, tramos y paradas para institución o ente público, incluidas asociaciones de vías-rutas y vías-paradas.
 
 El esquema no contiene un atributo de tiempo de permanencia para los puntos de ruta. F-02 lo muestra como no registrado; no se calcula ni se inventa el valor.
+El estado de transbordo se deriva de la disponibilidad activa de la parada y de que la vía esté habilitada. La edición y eliminación de infraestructura usan los paquetes y restricciones del Bloque 2.
 
 ## Ejecución
 Desde `app/pablo`:
@@ -22,4 +25,4 @@ python run_pablo.py
 
 Abrir `http://127.0.0.1:5001`.
 
-Requiere los scripts del bloque 2, las claves foraneas cruzadas, el PL/SQL y el script 06 de seguridad.
+Requiere los scripts del bloque 2, las claves foraneas cruzadas, el PL/SQL y el script 06 de seguridad. Para aplicar cambios del DDL/PLSQL en una base de desarrollo, ejecute la integración SQL después de respaldar los datos: el script 02 recrea las tablas del Bloque 2 y elimina los datos que ya estuvieran cargados.
