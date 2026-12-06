@@ -8,11 +8,13 @@ CUENTAS = {
     "visitante": "app_visitante",
     "institucion": "app_institucion",
     "ente": "app_ente",
+    "guia": "app_guia",
 }
 ETIQUETAS_ROL = {
     "visitante": "Visitante",
     "institucion": "Institucion",
     "ente": "Experto / ente de turismo",
+    "guia": "Guia",
 }
 ROL_POR_DEFECTO = "visitante"
 SECRET_KEY = os.environ.get("RUTAS_SECRET_KEY", "clave-de-desarrollo-rutas-2026")

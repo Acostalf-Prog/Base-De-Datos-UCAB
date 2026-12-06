@@ -4,6 +4,7 @@
 <th><a class="orden" href="{{ b2.url_con('bloque2.reporte_rc02', orden=col, dir=('desc' if orden == col and direccion == 'asc' else 'asc'), pagina=1) }}">{{ etiqueta }} {% if orden == col %}{{ '▲' if direccion == 'asc' else '▼' }}{% else %}↕{% endif %}</a></th>
 {% endmacro %}
 {% block contenido %}
+<div class="mock-screen">
 <div class="cabecera">
   <div><p class="etiqueta">REPORTE RC-02</p><h1>Rutas por categoría y territorio</h1><p class="sub">Rutas de una categoría dentro de un municipio o estado, con origen, duración, dificultad y horario.</p></div>
   <div class="acciones noimprimir"><a class="boton secundario" href="{{ b2.url_con('bloque2.rutas_csv') }}">Descargar CSV</a><button class="boton" type="button" onclick="window.print()">Imprimir / Guardar PDF</button></div>
@@ -21,11 +22,11 @@
 <section class="panel">
   <p class="conteo">{% if total %}{{ desde }}–{{ hasta }} de {{ total }} rutas{% else %}No se encontraron rutas con estos filtros.{% endif %}</p>
   <div class="tabla-caja"><table class="tabla"><thead><tr>
-    {{ cabecera('ruta', 'Ruta') }}{{ cabecera('municipio', 'Municipio de origen') }}{{ cabecera('estado', 'Estado de origen') }}{{ cabecera('duracion', 'Duración') }}{{ cabecera('dificultad', 'Dificultad') }}{{ cabecera('horario', 'Mejor horario') }}{{ cabecera('categoria', 'Categoría') }}
+    {{ cabecera('ruta', 'Ruta') }}{{ cabecera('tipo', 'Tipo') }}{{ cabecera('municipio', 'Municipio origen') }}{{ cabecera('estado', 'Estado origen') }}{{ cabecera('duracion', 'Duración estimada') }}{{ cabecera('dificultad', 'Dificultad') }}{{ cabecera('horario', 'Mejor horario') }}{{ cabecera('categoria', 'Categoría') }}
   </tr></thead><tbody>
   {% for f in filas %}<tr>
-    <td><a href="{{ b2.url_con('bloque2.reporte_rc02', e=f.nombre_estado, m=f.nombre_municipio, r=f.nombre_ruta) }}">{{ f.nombre_ruta }}</a></td><td>{{ f.nombre_municipio }}</td><td>{{ f.nombre_estado }}</td><td class="num">{{ f.duracion_estimada|b2_num }} h</td><td>{{ f.nivel_dificultad|capitalize }}</td><td>{{ f.mejor_horario_inicio }}</td><td>{{ f.categorias or '—' }}</td>
-  </tr>{% else %}<tr><td colspan="7" class="vacio">No hay rutas para mostrar.</td></tr>{% endfor %}
+    <td><a href="{{ b2.url_con('bloque2.reporte_rc02', e=f.nombre_estado, m=f.nombre_municipio, r=f.nombre_ruta) }}">{{ f.nombre_ruta }}</a></td><td>{{ f.tipo|capitalize }}</td><td>{{ f.nombre_municipio }}</td><td>{{ f.nombre_estado }}</td><td class="num">{{ f.duracion_estimada|b2_duracion }}</td><td>{{ f.nivel_dificultad|capitalize }}</td><td>{{ f.mejor_horario_inicio }}</td><td>{{ f.categorias or '—' }}</td>
+  </tr>{% else %}<tr><td colspan="8" class="vacio">No hay rutas para mostrar.</td></tr>{% endfor %}
   </tbody></table></div>
   {% if paginas > 1 %}<nav class="paginacion noimprimir">
     {% if pagina > 1 %}<a href="{{ b2.url_con('bloque2.reporte_rc02', pagina=pagina-1) }}">‹ Anterior</a>{% else %}<span class="inactivo">‹ Anterior</span>{% endif %}
@@ -52,4 +53,5 @@
   </tbody></table></div></section>
 </div>
 {% endif %}
+</div>
 {% endblock %}

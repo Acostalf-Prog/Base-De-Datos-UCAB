@@ -15,7 +15,7 @@
     <h2>Datos de la ruta</h2>
     <dl class="datos"><dt>Origen</dt><dd>{{ ruta.nombre_municipio }}, {{ ruta.nombre_estado }}</dd><dt>Duración</dt><dd>{{ ruta.duracion_estimada|b2_num }} h</dd><dt>Dificultad</dt><dd>{{ ruta.nivel_dificultad }}</dd><dt>Mejor horario</dt><dd>{{ ruta.mejor_horario_inicio }}</dd></dl>
   </section>
-  <section class="panel ancho">
+  <section class="panel ancho" id="composicion">
     <h2>Composición ordenada</h2>
     <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva><thead><tr><th>Orden</th><th>Tipo</th><th>Punto / hito / parada</th><th>ID</th><th>Tiempo de permanencia</th>{% if puede_gestionar %}<th data-no-sort>Acciones</th>{% endif %}</tr></thead><tbody>
     {% for p in composicion %}<tr><td class="num">{{ p.orden }}</td><td>{{ p.tipo }}</td><td>{{ p.nombre or 'Sin nombre asociado' }}</td><td class="num">{{ p.id_punto_de_ruta }}</td><td>No registrado</td>
@@ -29,7 +29,7 @@
     {% if puede_gestionar %}<form class="formulario formulario-inline" method="post" action="{{ url_for('bloque2.accion', nombre='composicion-agregar') }}">{{ clave_form() }}<h3>Agregar punto</h3><label>ID del punto<input name="id_punto_de_ruta" inputmode="numeric" required></label><label>Posición<select name="orden">{% for o in range(1, composicion|length + 2) %}<option value="{{ o }}" {{ 'selected' if o == composicion|length + 1 }}>Posición {{ o }}</option>{% endfor %}</select></label><button class="boton" type="submit">Agregar punto</button></form>{% endif %}
   </section>
   <section class="panel"><h2>Vías</h2>{% if vias %}<ul>{% for v in vias %}<li>{{ v.nombre_via }} · {{ v.tipo }} · {{ v.estado }}</li>{% endfor %}</ul>{% else %}<p class="menor">Sin vías asociadas.</p>{% endif %}</section>
-  <section class="panel"><h2>Guías adscritos</h2>
+  <section class="panel" id="guias"><h2>Guías adscritos</h2>
     <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva><thead><tr><th>Licencia</th><th>RTN</th><th>Tarifa</th>{% if puede_gestionar %}<th data-no-sort>Acción</th>{% endif %}</tr></thead><tbody>
     {% for g in guias %}<tr><td>{{ g.codigo_licencia }}</td><td>{{ g.rtn }}</td><td>{{ g.tarifa_horaria|b2_num }} USD/h</td>{% if puede_gestionar %}<td><form method="post" action="{{ url_for('bloque2.accion', nombre='guia-quitar') }}">{{ clave_form() }}<input type="hidden" name="codigo_licencia" value="{{ g.codigo_licencia }}"><input type="hidden" name="rtn" value="{{ g.rtn }}"><button class="mini peligro" type="submit">Retirar</button></form></td>{% endif %}</tr>
     {% else %}<tr><td colspan="{{ 4 if puede_gestionar else 3 }}" class="vacio">Sin guías adscritos.</td></tr>{% endfor %}
@@ -39,7 +39,7 @@
   <section class="panel ancho"><h2>Historial de recorridos realizados</h2><div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva><thead><tr><th>Visitante</th><th>Inicio</th><th>Completado</th></tr></thead><tbody>{% for rr in recorridos %}<tr><td>{{ rr.tipo_documento }} {{ rr.numero_documento }}</td><td>{{ rr.fecha_hora_inicio|b2_fecha_hora }}</td><td>{{ 'Sí' if rr.completado == 1 else 'No' }}</td></tr>{% else %}<tr><td colspan="3" class="vacio">Sin recorridos registrados.</td></tr>{% endfor %}</tbody></table></div></section>
 </div>
 
-<section class="panel gestion">
+<section class="panel gestion" id="gestion">
   <h2>Gestión de la ruta</h2>
   {% if puede_gestionar %}
   <div class="rejilla">
@@ -58,10 +58,10 @@
     <p class="menor">La gestión está limitada al experto para rutas fijas y al visitante para rutas dinámicas.</p>
   {% endif %}
   {% if ruta.tipo == 'dinamica' and b2.rol == 'visitante' %}
-  <form class="formulario formulario-inline" method="post" action="{{ url_for('bloque2.accion', nombre='eliminar') }}" onsubmit="return confirm('¿Eliminar esta ruta dinámica?')">{{ clave_form() }}<h3>Eliminar ruta dinámica</h3><button class="boton peligro" type="submit">Eliminar</button></form>
+  <form class="formulario formulario-inline" id="eliminar" method="post" action="{{ url_for('bloque2.accion', nombre='eliminar') }}" onsubmit="return confirm('¿Eliminar esta ruta dinámica?')">{{ clave_form() }}<h3>Eliminar ruta dinámica</h3><button class="boton peligro" type="submit">Eliminar</button></form>
   {% endif %}
   {% if b2.rol == 'visitante' %}
-  <form class="formulario formulario-inline" method="post" action="{{ url_for('bloque2.accion', nombre='recorrido') }}">{{ clave_form() }}
+  <form class="formulario formulario-inline" id="recorrido" method="post" action="{{ url_for('bloque2.accion', nombre='recorrido') }}">{{ clave_form() }}
     <h3>Registrar recorrido</h3><label>Tipo de documento<input name="tipo_documento" value="cédula" required></label><label>Número<input name="numero_documento" required></label><label>Inicio<input type="datetime-local" name="fecha_hora" required></label><label class="radio"><input type="checkbox" name="completado" value="1"> Recorrido completado</label><button class="boton" type="submit">Registrar</button>
   </form>
   {% endif %}

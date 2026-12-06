@@ -1,0 +1,183 @@
+{% extends "bloque2/base.html" %}
+{% block titulo %}F-09 · Viabilidad e incidencias{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ b2.csrf_token() }}">{% endmacro %}
+{% macro volver() %}<input type="hidden" name="volver_ruta" value="{{ vuelta }}">{% endmacro %}
+{% block contenido %}
+<div class="mock-screen">
+<div class="cabecera">
+  <div><p class="etiqueta">FUNCIONALIDAD F-09 · REPORTE RC-09</p>
+    <h1>Viabilidad y alertas de ruta</h1>
+    <p class="sub">Impedimentos, incidencias activas y fechas estimadas de resolución.</p>
+  </div>
+  <div class="acciones noimprimir">
+    {% if puede_gestionar %}<a class="boton secundario" href="{{ url_for('bloque2.reporte_rc09') }}">Vista de consulta</a>
+    {% elif b2.rol in ('institucion', 'ente') %}<a class="boton secundario" href="{{ url_for('bloque2.incidencias') }}">Gestionar incidencias</a>{% endif %}
+    <button class="boton" type="button" onclick="window.print()">Imprimir / Guardar PDF</button>
+  </div>
+</div>
+
+<form class="filtros noimprimir" method="get" action="{{ url_for('bloque2.incidencias' if puede_gestionar else 'bloque2.reporte_rc09') }}">
+  <div class="campo ancho"><label for="f09-ruta">Ruta</label>
+    <select id="f09-ruta" name="ruta" required>
+      <option value="">Seleccione una ruta…</option>
+      {% for ruta in rutas %}<option value="{{ ruta.clave }}" {{ 'selected' if seleccion and ruta.clave == seleccion.ruta.clave }}>
+        {{ ruta.nombre_ruta }} · {{ ruta.nombre_municipio }}, {{ ruta.nombre_estado }}
+      </option>{% endfor %}
+    </select>
+  </div>
+  <div class="campo botones"><button class="boton" type="submit">Verificar viabilidad</button></div>
+</form>
+
+{% if seleccion %}
+<section class="panel">
+  <div class="f09-summary">
+    <span class="insignia {{ 'peligro' if seleccion.viabilidad == 'No viable' else 'aviso' if seleccion.viabilidad == 'Con restricciones' else 'bien' }}">
+      {{ seleccion.viabilidad|upper }}
+    </span>
+    <div>
+      <p><strong>Ruta {{ seleccion.ruta.nombre_ruta }}</strong> · consulta del
+        {{ seleccion.ruta.fecha_consulta.strftime('%d/%m/%Y') if seleccion.ruta.fecha_consulta else 'hoy' }}</p>
+      <p>{{ seleccion.resumen.hitos_restauracion }} hito{{ '' if seleccion.resumen.hitos_restauracion == 1 else 's' }} en restauración ·
+        {{ seleccion.resumen.paradas_mantenimiento }} parada{{ '' if seleccion.resumen.paradas_mantenimiento == 1 else 's' }} en mantenimiento/fuera de servicio ·
+        {{ seleccion.resumen.incidencias_activas }} incidencia{{ '' if seleccion.resumen.incidencias_activas == 1 else 's' }} activa{{ '' if seleccion.resumen.incidencias_activas == 1 else 's' }}</p>
+    </div>
+  </div>
+</section>
+
+<section class="mock-two-column f09-data">
+  <div class="panel">
+    <h2>Elementos con restricción vigente</h2>
+    <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva>
+      <thead><tr><th>Elemento</th><th>Tipo</th><th>Estado</th></tr></thead>
+      <tbody>{% for fila in seleccion.impedimentos %}<tr>
+        <td>{{ fila.elemento }}</td><td>{{ fila.tipo|capitalize }}</td><td>{{ fila.estado|capitalize }}</td>
+      </tr>{% else %}<tr><td colspan="3" class="vacio">No hay impedimentos vigentes.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div class="panel">
+    <h2>Incidencias activas</h2>
+    <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva>
+      <thead><tr><th>Incidencia</th><th>Severidad</th><th>Resolución est.</th><th>Estado</th><th>Funcionario</th></tr></thead>
+      <tbody>{% for fila in seleccion.incidencias %}<tr>
+        <td>{{ fila.narrativa }}<br><span class="menor">{{ fila.elemento }} · {{ fila.tipo_elemento|capitalize }}</span></td>
+        <td>{{ fila.severidad|capitalize }}</td>
+        <td>{{ fila.fecha_estimada_efectiva.strftime('%d/%m/%Y') if fila.fecha_estimada_efectiva else '—' }}</td>
+        <td>{{ fila.estado|capitalize }}</td>
+        <td>{{ fila.verificador_nombre_funcionario or '—' }}</td>
+      </tr>{% else %}<tr><td colspan="5" class="vacio">No hay incidencias vigentes en esta ruta.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+</section>
+
+{% if seleccion.alertas %}
+<section class="panel f09-alert">
+  <h2>Alerta · incidencia vencida sin prórroga justificada</h2>
+  {% for fila in seleccion.alertas %}
+  <p>«{{ fila.narrativa }}» superó su fecha estimada de resolución ({{ fila.fecha_estimada_efectiva.strftime('%d/%m/%Y') }}).
+    Corresponde a la autoridad responsable prorrogarla o cerrarla.</p>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="panel mock-criteria">
+  <p><strong>Criterio de clasificación.</strong> No viable: algún hito clausurado temporalmente o cerrado permanentemente, o alguna vía con cierre total por mantenimiento.
+    Con restricciones: incidencias activas o paradas en mantenimiento o fuera de servicio.
+    Viable: ninguna de las anteriores.</p>
+</section>
+{% else %}
+<section class="panel"><p class="vacio">Seleccione una ruta para generar el reporte RC-09.</p></section>
+{% endif %}
+
+<section class="mock-acciones noimprimir">
+  <h2>Gestión de incidencias (CRUD-09) · reportan visitantes y guías; verifica y cierra el funcionario</h2>
+  <div class="mock-action-row">
+    {% if b2.rol in ('visitante', 'guia') %}
+    <a class="boton" href="{{ '#reportar' if seleccion else '#f09-ruta' }}">Reportar incidencia</a>
+    {% endif %}
+    {% if b2.rol in ('institucion', 'ente') %}
+    {% set url_gestion = '#gestion-incidencias' if puede_gestionar else url_for('bloque2.incidencias', ruta=vuelta or None, _anchor='gestion-incidencias') %}
+    <a class="boton" href="{{ url_gestion }}">Verificar</a>
+    <a class="boton" href="{{ url_gestion }}">Ratificar severidad</a>
+    <a class="boton" href="{{ url_gestion }}">Registrar prórroga</a>
+    <a class="boton" href="{{ url_gestion }}">Cerrar incidencia</a>
+    {% endif %}
+  </div>
+</section>
+
+{% if seleccion and b2.rol in ('visitante', 'guia') %}
+<section class="panel noimprimir" id="reportar">
+  <p class="etiqueta">CRUD-09 · REPORTE DE INCIDENCIA</p>
+  <h2>Reportar una incidencia</h2>
+  <p class="menor">El reporte se registra como preliminar y no se incorpora al cálculo de viabilidad hasta ser verificado.</p>
+  <form class="formulario formulario-inline" method="post" action="{{ url_for('bloque2.reportar_incidencia') }}">
+    {{ csrf() }}<input type="hidden" name="ruta" value="{{ seleccion.ruta.clave }}">
+    <label>Elemento afectado<select name="id_elemento_afectable" required>
+      <option value="">Seleccione…</option>
+      {% for elemento in elementos %}<option value="{{ elemento.id_elemento_afectable }}">{{ elemento.tipo_elemento|capitalize }} · {{ elemento.elemento }}</option>{% endfor %}
+    </select></label>
+    <label>Severidad reportada<select name="severidad" required>{% for severidad in severidades %}<option value="{{ severidad }}">{{ severidad|capitalize }}</option>{% endfor %}</select></label>
+    {% if b2.rol == 'visitante' %}
+      <label>Tipo de documento<select name="tipo_documento" required><option value="cédula">Cédula</option><option value="pasaporte">Pasaporte</option></select></label>
+      <label>Número de documento<input name="numero_documento" maxlength="20" required></label>
+    {% else %}
+      <label>Código de licencia<input name="codigo_licencia" maxlength="30" required></label>
+      <label>RTN<input name="rtn" maxlength="30" required></label>
+    {% endif %}
+    <label>Fecha y hora de detección<input type="datetime-local" name="fecha_hora_deteccion" required></label>
+    <label>Fecha estimada de resolución<input type="date" name="fecha_estimada_resolucion" required></label>
+    <label class="ancho">Descripción<textarea name="narrativa" maxlength="4000" rows="4" required></textarea></label>
+    <button class="boton" type="submit">Registrar como preliminar</button>
+  </form>
+</section>
+{% endif %}
+
+{% if puede_gestionar %}
+<section class="panel gestion">
+  <p class="etiqueta">CRUD-09 · GESTIÓN INSTITUCIONAL</p>
+  <h2>Verificar, prorrogar o cerrar incidencias</h2>
+  <p class="menor">Las incidencias no se eliminan. La verificación, las prórrogas y el cierre se ejecutan mediante la API PL/SQL de gestión.</p>
+</section>
+<section class="panel" id="gestion-incidencias">
+  <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva>
+    <thead><tr><th>N.º</th><th>Elemento</th><th>Estado</th><th>Severidad</th><th>Descripción</th><th>Detección</th><th>Fecha efectiva</th><th>Verificador</th><th>Alerta</th><th class="tabla-acciones-col" data-no-sort>Acciones</th></tr></thead>
+    <tbody>{% for fila in incidencias_gestion %}<tr>
+      <td>{{ fila.numero_reporte }}</td><td>{{ fila.elemento }} · {{ fila.tipo_elemento|capitalize }}</td>
+      <td>{{ fila.estado|capitalize }}</td><td>{{ fila.severidad|capitalize }}</td><td>{{ fila.narrativa }}</td>
+      <td>{{ fila.fecha_hora_deteccion|b2_fecha_hora }}</td>
+      <td>{{ fila.fecha_estimada_efectiva.strftime('%d/%m/%Y') if fila.fecha_estimada_efectiva else '—' }}</td>
+      <td>{{ fila.verificador_nombre_funcionario or '—' }}{% if fila.verificador_rif_institucion %}<br><span class="menor">{{ fila.verificador_rif_institucion }}</span>{% endif %}</td>
+      <td>{% if fila.alerta_vencida %}<span class="insignia peligro">Vencida</span>{% else %}—{% endif %}</td>
+      <td>
+        {% if fila.estado == 'preliminar' %}
+        <details><summary class="mini">Verificar</summary>
+          <form class="formulario" method="post" action="{{ url_for('bloque2.accion_incidencias', accion='verificar') }}">
+            {{ csrf() }}{{ volver() }}<input type="hidden" name="numero_reporte" value="{{ fila.numero_reporte }}">
+            <label>Severidad ratificada<select name="severidad" required>{% for severidad in severidades %}<option value="{{ severidad }}" {{ 'selected' if severidad == fila.severidad }}>{{ severidad|capitalize }}</option>{% endfor %}</select></label>
+            <label>Funcionario<select name="funcionario" required><option value="">Seleccione…</option>{% for f in funcionarios %}<option value="{{ [f.rif_institucion, f.nombre_funcionario]|tojson }}">{{ f.nombre_funcionario }} · {{ f.rif_institucion }}</option>{% endfor %}</select></label>
+            <button class="boton" type="submit">Activar incidencia</button>
+          </form>
+        </details>
+        {% elif fila.estado == 'activa' %}
+        <details><summary class="mini">Prorrogar</summary>
+          <form class="formulario" method="post" action="{{ url_for('bloque2.accion_incidencias', accion='prorrogar') }}">
+            {{ csrf() }}{{ volver() }}<input type="hidden" name="numero_reporte" value="{{ fila.numero_reporte }}">
+            <label>Nueva fecha estimada<input type="date" name="nueva_fecha_estimada" required></label>
+            <label>Justificación<textarea name="justificacion" maxlength="1000" required></textarea></label>
+            <button class="boton" type="submit">Registrar prórroga</button>
+          </form>
+        </details>
+        <details><summary class="mini">Cerrar</summary>
+          <form class="formulario" method="post" action="{{ url_for('bloque2.accion_incidencias', accion='cerrar') }}">
+            {{ csrf() }}{{ volver() }}<input type="hidden" name="numero_reporte" value="{{ fila.numero_reporte }}">
+            <label>Funcionario responsable<select name="funcionario" required><option value="">Seleccione…</option>{% for f in funcionarios %}<option value="{{ [f.rif_institucion, f.nombre_funcionario]|tojson }}">{{ f.nombre_funcionario }} · {{ f.rif_institucion }}</option>{% endfor %}</select></label>
+            <button class="mini peligro" type="submit">Cerrar incidencia</button>
+          </form>
+        </details>
+        {% else %}Resuelta{% endif %}
+      </td>
+    </tr>{% else %}<tr><td colspan="10" class="vacio">No hay incidencias registradas.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+</div>
+{% endblock %}

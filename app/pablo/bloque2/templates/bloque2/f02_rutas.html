@@ -8,34 +8,29 @@
 </th>
 {% endmacro %}
 {% block contenido %}
+<div class="mock-screen">
 <div class="cabecera">
   <div>
     <h1>Rutas por categoría y territorio</h1>
   </div>
-  {% if b2.rol in ('ente','visitante') %}
   <div class="acciones noimprimir">
-    <a class="boton" href="{{ url_for('bloque2.nueva', tipo=('fija' if b2.rol == 'ente' else 'dinamica')) }}">
-      Nueva {{ 'ruta fija' if b2.rol == 'ente' else 'ruta dinámica' }}
-    </a>
     <a class="boton secundario" href="{{ b2.url_con('bloque2.reporte_rc02', pagina=None) }}">Reporte RC-02</a>
     <a class="boton secundario" href="{{ b2.url_con('bloque2.rutas_csv') }}">Exportar CSV</a>
   </div>
-  {% else %}
-  <div class="acciones noimprimir"><a class="boton secundario" href="{{ b2.url_con('bloque2.reporte_rc02', pagina=None) }}">Reporte RC-02</a><a class="boton secundario" href="{{ b2.url_con('bloque2.rutas_csv') }}">Exportar CSV</a></div>
-  {% endif %}
 </div>
 
 <form class="filtros" method="get" action="{{ url_for('bloque2.rutas') }}">
   <input type="hidden" name="orden" value="{{ orden }}">
   <input type="hidden" name="dir" value="{{ direccion }}">
-  <div class="campo"><label for="f-cat">Categoría</label><select id="f-cat" name="categoria"><option value="">Categoría: Todas</option>{% for c in categorias %}<option {{ 'selected' if c == filtros.categoria }}>{{ c }}</option>{% endfor %}</select></div>
-  <div class="campo"><label for="f-est">Estado</label><select id="f-est" name="estado"><option value="">Estado: Distrito Capital</option>{% for e in estados %}<option {{ 'selected' if e == filtros.estado }}>{{ e }}</option>{% endfor %}</select></div>
-  <div class="campo"><label for="f-mun">Municipio</label><select id="f-mun" name="municipio"><option value="">Municipio: Libertador</option>{% for m in municipios %}<option {{ 'selected' if m == filtros.municipio }}>{{ m }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="f-cat">Categoría</label><select id="f-cat" name="categoria"><option value="">Todas</option>{% for c in categorias %}<option {{ 'selected' if c == filtros.categoria }}>{{ c }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="f-est">Estado</label><select id="f-est" name="estado"><option value="">Todos</option>{% for e in estados %}<option {{ 'selected' if e == filtros.estado }}>{{ e }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="f-mun">Municipio</label><select id="f-mun" name="municipio"><option value="">Todos</option>{% for m in municipios %}<option {{ 'selected' if m == filtros.municipio }}>{{ m }}</option>{% endfor %}</select></div>
   <div class="campo ancho"><label for="f-q">Buscar</label><input id="f-q" type="search" name="q" value="{{ filtros.q }}" placeholder="Nombre de ruta"></div>
+  <div class="campo"><label for="f-tam">Filas</label><select id="f-tam" name="tamano">{% for n in tamanos %}<option value="{{ n }}" {{ 'selected' if n == tamano }}>{{ n }}</option>{% endfor %}</select></div>
   <div class="campo botones"><button class="boton" type="submit">Buscar</button>{% if hay_filtros %}<a class="boton secundario" href="{{ url_for('bloque2.rutas') }}">Limpiar</a>{% endif %}</div>
 </form>
 
-<p class="conteo">{% if total %}Rutas encontradas ({{ total }}){% else %}Ninguna ruta coincide con la búsqueda{% endif %}</p>
+<h2 class="mock-section-title">{% if total %}Rutas encontradas ({{ total }}){% else %}Ninguna ruta coincide con la búsqueda{% endif %}</h2>
 <div class="tabla-caja">
 <table class="tabla">
   <thead>
@@ -44,7 +39,7 @@
       {{ cabecera('tipo','Tipo') }}
       {{ cabecera('municipio','Municipio origen') }}
       {{ cabecera('estado','Estado origen') }}
-      {{ cabecera('duracion','Duración') }}
+      {{ cabecera('duracion','Duración estimada') }}
       {{ cabecera('dificultad','Dificultad') }}
       {{ cabecera('horario','Mejor horario') }}
       {{ cabecera('categoria','Categoría') }}
@@ -52,12 +47,13 @@
   </thead>
   <tbody>
   {% for f in filas %}
-    <tr>
+    {% set es_sel = seleccion and f.nombre_estado == seleccion.nombre_estado and f.nombre_municipio == seleccion.nombre_municipio and f.nombre_ruta == seleccion.nombre_ruta %}
+    <tr class="{{ 'fila-activa' if es_sel }}">
       <td><a href="{{ b2.url_con(e=f.nombre_estado, m=f.nombre_municipio, r=f.nombre_ruta, pagina=None) }}">{{ f.nombre_ruta }}</a></td>
       <td>{{ f.tipo|capitalize }}</td>
       <td>{{ f.nombre_municipio }}</td>
       <td>{{ f.nombre_estado }}</td>
-      <td class="num">{{ f.duracion_estimada|b2_num }} h</td>
+      <td class="num">{{ f.duracion_estimada|b2_duracion }}</td>
       <td>{{ f.nivel_dificultad|capitalize }}</td>
       <td>{{ f.mejor_horario_inicio }}</td>
       <td>{{ f.categorias or '—' }}</td>
@@ -77,27 +73,40 @@
 </nav>
 {% endif %}
 
-<section class="panel composicion-panel">
+<section class="panel composicion-panel mock-panel">
   {% if seleccion %}
-  <h2>Composición de la ruta seleccionada · {{ seleccion.nombre_ruta }}</h2>
-  <table class="tabla chica">
-    <thead><tr><th>Orden</th><th>Sitio o parada</th><th>Tipo</th><th>Tiempo de permanencia</th></tr></thead>
-    <tbody>
-      {% for p in composicion %}
-      <tr>
-        <td class="num">{{ p.orden }}</td>
-        <td>{{ p.nombre or 'Sin nombre asociado' }}</td>
-        <td>{{ p.tipo|capitalize }}</td>
-        <td>No registrado</td>
-      </tr>
-      {% else %}
-      <tr><td colspan="4" class="vacio">Sin composición registrada.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  <div class="panel-meta">
-    <div><strong>Guías adscritos:</strong> {{ guias|length }}</div>
-    <div><strong>Historial de recorridos realizados:</strong> {{ recorridos|length }}</div>
+  <h2>Composición de la ruta seleccionada · {{ seleccion.nombre_ruta }} (secuencia ordenada)</h2>
+  <div class="mock-composition">
+    <div class="tabla-caja">
+      <table class="tabla chica" data-tabla-interactiva>
+        <thead><tr><th>Orden</th><th>Hito o parada</th><th>Tipo</th><th>Permanencia</th></tr></thead>
+        <tbody>
+          {% for p in composicion %}
+          <tr>
+            <td class="num">{{ p.orden }}</td>
+            <td>{{ p.nombre or 'Sin nombre asociado' }}</td>
+            <td>{{ p.tipo|capitalize }}</td>
+            <td>No registrado</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="vacio">Sin composición registrada.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <aside class="mock-composition-actions">
+      {% set puede_gestionar = (seleccion.tipo == 'fija' and b2.rol == 'ente') or (seleccion.tipo == 'dinamica' and b2.rol == 'visitante') %}
+      {% if puede_gestionar %}
+      <div class="mock-action-grid">
+        <a class="boton" href="{{ url_for('bloque2.ficha', e=k_seleccion[0], m=k_seleccion[1], r=k_seleccion[2], _anchor='composicion') }}">Agregar hito o parada</a>
+        <a class="boton" href="{{ url_for('bloque2.ficha', e=k_seleccion[0], m=k_seleccion[1], r=k_seleccion[2], _anchor='composicion') }}">Reordenar</a>
+        <a class="boton peligro" href="{{ url_for('bloque2.ficha', e=k_seleccion[0], m=k_seleccion[1], r=k_seleccion[2], _anchor='composicion') }}">Quitar de la ruta</a>
+        <a class="boton" href="{{ url_for('bloque2.ficha', e=k_seleccion[0], m=k_seleccion[1], r=k_seleccion[2], _anchor='guias') }}">Adscribir guía</a>
+      </div>
+      {% endif %}
+      <p><strong>Guías adscritos:</strong> {{ guias|length }}</p>
+      <p><strong>Recorridos realizados:</strong> {{ recorridos|length }} (historial)</p>
+    </aside>
   </div>
   {% else %}
   <h2>Composición de la ruta seleccionada</h2>
@@ -106,23 +115,26 @@
   <p class="menor">El esquema actual no almacena el tiempo de permanencia; por eso se muestra como no registrado.</p>
 </section>
 
-<section class="panel gestion noimprimir">
-  <h2>Gestión de rutas (rutas fijas / rutas dinámicas)</h2>
-  <div class="acciones">
-    {% if b2.rol in ('ente','visitante') %}
-      <a class="boton secundario" href="{{ url_for('bloque2.nueva', tipo=('fija' if b2.rol == 'ente' else 'dinamica')) }}">Nueva ruta fija / dinámica</a>
-    {% endif %}
+<section class="mock-acciones noimprimir">
+  <h2>Gestión de rutas · expertos (rutas fijas) y visitantes (rutas dinámicas) (CRUD-02)</h2>
+  <div class="mock-action-row">
+    {% if b2.rol == 'ente' %}<a class="boton" href="{{ url_for('bloque2.nueva', tipo='fija') }}">Nueva ruta fija</a>{% endif %}
+    {% if b2.rol == 'visitante' %}<a class="boton" href="{{ url_for('bloque2.nueva', tipo='dinamica') }}">Nueva ruta dinámica</a>{% endif %}
     {% if seleccion %}
-      {% if seleccion.tipo == 'dinamica' and b2.rol == 'visitante' %}
-        <a class="boton secundario" href="{{ url_for('bloque2.ficha', e=k_seleccion[0], m=k_seleccion[1], r=k_seleccion[2]) }}">Editar ruta</a>
-        <a class="boton secundario" href="{{ url_for('bloque2.ficha', e=k_seleccion[0], m=k_seleccion[1], r=k_seleccion[2]) }}">Editar composición</a>
-        <a class="boton secundario" href="{{ url_for('bloque2.ficha', e=k_seleccion[0], m=k_seleccion[1], r=k_seleccion[2]) }}">Registrar recorrido realizado</a>
-        <a class="boton peligro" href="{{ url_for('bloque2.ficha', e=k_seleccion[0], m=k_seleccion[1], r=k_seleccion[2]) }}">Eliminar ruta dinámica</a>
-      {% elif seleccion.tipo == 'fija' and b2.rol == 'ente' %}
-        <a class="boton secundario" href="{{ url_for('bloque2.ficha', e=k_seleccion[0], m=k_seleccion[1], r=k_seleccion[2]) }}">Editar ruta</a>
-        <a class="boton secundario" href="{{ url_for('bloque2.ficha', e=k_seleccion[0], m=k_seleccion[1], r=k_seleccion[2]) }}">Editar composición</a>
+      {% if (seleccion.tipo == 'dinamica' and b2.rol == 'visitante') or (seleccion.tipo == 'fija' and b2.rol == 'ente') %}
+        <a class="boton" href="{{ url_for('bloque2.ficha', e=k_seleccion[0], m=k_seleccion[1], r=k_seleccion[2], _anchor='gestion') }}">Editar ruta</a>
       {% endif %}
+      {% if b2.rol == 'visitante' %}
+        <a class="boton" href="{{ url_for('bloque2.ficha', e=k_seleccion[0], m=k_seleccion[1], r=k_seleccion[2], _anchor='recorrido') }}">Registrar recorrido realizado</a>
+      {% endif %}
+      {% if seleccion.tipo == 'dinamica' and b2.rol == 'visitante' %}
+        <a class="boton peligro" href="{{ url_for('bloque2.ficha', e=k_seleccion[0], m=k_seleccion[1], r=k_seleccion[2], _anchor='eliminar') }}">Eliminar ruta dinámica</a>
+      {% endif %}
+    {% endif %}
+    {% if b2.rol not in ('ente', 'visitante') %}
+      <span class="menor">Cambie al actor Experto / ente de turismo o Visitante para gestionar rutas y recorridos.</span>
     {% endif %}
   </div>
 </section>
+</div>
 {% endblock %}

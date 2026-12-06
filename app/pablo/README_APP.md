@@ -1,4 +1,4 @@
-# Modulo web del Bloque 2 · F-02 y F-06
+# Modulo web del Bloque 2 · F-02, F-06 y F-09
 Autoría: Pablo Morillo · RutasVenezuela · Sistemas de Bases de Datos (INFO-02012), UCAB.
 
 ## Incluye
@@ -9,6 +9,8 @@ Autoría: Pablo Morillo · RutasVenezuela · Sistemas de Bases de Datos (INFO-02
 - `/ruta/accion/<nombre>`: edición, gestión de puntos, categorías, adscripción de guías y registro de recorridos según el rol.
 - `/reporte/rc-06`: paradas conectadas a las vías de una ruta, disponibilidad, incidencias activas y elegibilidad como transbordo.
 - `/transbordos`: CRUD-06 de vías, tramos y paradas para institución o ente público, incluidas asociaciones de vías-rutas y vías-paradas.
+- `/reporte/rc-09`: viabilidad y alertas de una ruta (elementos con restricción, incidencias y alertas por fecha vencida) más reporte preliminar para visitante o guía.
+- `/incidencias`: gestión institucional CRUD-09 (verificar, ratificar severidad, prorrogar y cerrar incidencias mediante `pkg_b2_gestion_incidencias`).
 
 El esquema no contiene un atributo de tiempo de permanencia para los puntos de ruta. F-02 lo muestra como no registrado; no se calcula ni se inventa el valor.
 El estado de transbordo se deriva de la disponibilidad activa de la parada y de que la vía esté habilitada. La edición y eliminación de infraestructura usan los paquetes y restricciones del Bloque 2.

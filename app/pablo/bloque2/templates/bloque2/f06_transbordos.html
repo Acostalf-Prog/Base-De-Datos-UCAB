@@ -10,6 +10,7 @@
   </fieldset>
 {% endmacro %}
 {% block contenido %}
+<div class="mock-screen">
 <div class="cabecera">
   <div><p class="etiqueta">FUNCIONALIDAD F-06 · REPORTE RC-06</p>
     <h1>Localización de puntos de transbordo</h1>
@@ -32,52 +33,69 @@
       </option>{% endfor %}
     </select>
   </div>
-  <div class="campo botones"><button class="boton" type="submit">Consultar</button></div>
+  <div class="campo botones"><button class="boton" type="submit">Buscar</button></div>
 </form>
 
 {% if seleccion %}
 <section class="panel">
-  <p class="etiqueta">RUTA CONSULTADA</p>
-  <h2>{{ seleccion.nombre_ruta }}</h2>
-  <p class="sub">{{ seleccion.nombre_municipio }}, {{ seleccion.nombre_estado }}</p>
-</section>
-<section class="panel">
-  <h2>Vías de la ruta</h2>
+  <h2>Paradas de transporte a lo largo de la ruta ({{ paradas_reporte|length }})</h2>
   <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva>
-    <thead><tr><th>Vía</th><th>Tipo</th><th>Condición del terreno</th><th>Estado</th><th>Tramos</th><th>Incidencia activa</th></tr></thead>
-    <tbody>{% for v in vias_reporte %}<tr>
-      <td>{{ v.nombre_via }}</td><td>{{ v.tipo|capitalize }}</td><td>{{ v.condicion_terreno }}</td>
-      <td><span class="insignia {{ 'bien' if v.estado == 'habilitada' else 'aviso' }}">{{ v.estado|capitalize }}</span></td>
-      <td class="num">{{ v.numero_tramos }}</td><td>{{ 'Sí' if v.incidencia_activa else 'No' }}</td>
-    </tr>{% else %}<tr><td colspan="6" class="vacio">La ruta no tiene vías desplegadas.</td></tr>{% endfor %}</tbody>
-  </table></div>
-</section>
-<section class="panel">
-  <h2>Paradas de transporte y transbordos</h2>
-  <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva>
-    <thead><tr><th>Código</th><th>Parada</th><th>Modalidad</th><th>Tarifa</th><th>Accesibilidad</th><th>Disponibilidad</th><th>Vía</th><th>Incidencia activa</th><th>Se ofrece como transbordo</th></tr></thead>
+    <thead><tr><th>Código</th><th>Parada</th><th>Modalidad</th><th>Tarifa</th><th>Accesibilidad</th><th>Disponibilidad</th><th>Vía</th><th>Incidencia</th><th>Transbordo</th></tr></thead>
     <tbody>{% for p in paradas_reporte %}<tr>
       <td>{{ p.codigo_oficial }}</td><td>{{ p.nombre_parada }}</td><td>{{ p.modalidad|capitalize }}</td>
-      <td class="num">{{ p.tarifa_basica|b2_num }}</td><td>{{ p.nivel_accesibilidad }}</td>
+      <td class="num">{{ p.tarifa_basica|b2_num }} USD</td><td>{{ p.nivel_accesibilidad }}</td>
       <td>{{ p.estado_disponibilidad|capitalize }}</td><td>{{ p.nombre_via }}</td>
-      <td>{{ 'Sí' if p.incidencia_activa else 'No' }}</td>
+      <td>{{ 'Activa' if p.incidencia_activa else 'Ninguna' }}</td>
       <td><span class="insignia {{ 'bien' if p.se_ofrece_transbordo else 'aviso' }}">{{ 'Sí' if p.se_ofrece_transbordo else 'No' }}</span></td>
     </tr>{% else %}<tr><td colspan="9" class="vacio">No hay paradas conectadas a las vías de esta ruta.</td></tr>{% endfor %}</tbody>
   </table></div>
-  <p class="menor">Una parada se ofrece como transbordo solo si está activa y la vía está habilitada; un cierre total por mantenimiento la excluye.</p>
+</section>
+<section class="mock-two-column">
+  <div class="panel">
+    <h2>Estado de las vías de la ruta · condición del terreno y tramos</h2>
+    <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva>
+      <thead><tr><th>Vía</th><th>Tipo</th><th>Terreno</th><th>Estado</th><th>Tramos</th></tr></thead>
+      <tbody>{% for v in vias_reporte %}<tr>
+        <td>{{ v.nombre_via }}</td><td>{{ v.tipo|capitalize }}</td><td>{{ v.condicion_terreno }}</td>
+        <td>{{ v.estado|capitalize }}</td><td class="num">{{ v.numero_tramos }}</td>
+      </tr>{% else %}<tr><td colspan="5" class="vacio">La ruta no tiene vías desplegadas.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <aside class="panel mock-criteria">
+    <p>La condición del terreno y el estado son atributos de la vía; el tramo solo se identifica por su número dentro de la vía.</p>
+    <p>Una parada no se ofrece como transbordo si su vía presenta un cierre total por mantenimiento.</p>
+  </aside>
 </section>
 {% else %}
 <section class="panel"><p class="vacio">Seleccione una ruta para generar el reporte RC-06.</p></section>
 {% endif %}
 
-{% if puede_gestionar %}
-<section class="panel gestion">
-  <p class="etiqueta">CRUD-06 · GESTIÓN DE INFRAESTRUCTURA</p>
-  <h2>Vías, tramos y paradas</h2>
-  <p class="menor">La base de datos conserva la integridad de las rutas, la secuencia de tramos y las conexiones obligatorias.</p>
+{% if b2.rol in ('institucion', 'ente') %}
+<section class="mock-acciones noimprimir">
+  <h2>Gestión de vías, tramos y paradas · institución o ente público (CRUD-06)</h2>
+  <div class="mock-action-row">
+    {% if puede_gestionar %}
+      <a class="boton" href="#nueva-via">Nueva vía</a>
+      <a class="boton" href="#nuevos-tramos">Nuevo tramo</a>
+      <a class="boton" href="#nueva-parada">Nueva parada</a>
+      <a class="boton" href="#paradas-registradas">Actualizar disponibilidad</a>
+      <a class="boton" href="#vias-registradas">Editar</a>
+      <a class="boton peligro" href="#paradas-registradas">Eliminar</a>
+    {% else %}
+      <a class="boton" href="{{ url_for('bloque2.transbordos', ruta=vuelta or None, _anchor='nueva-via') }}">Nueva vía</a>
+      <a class="boton" href="{{ url_for('bloque2.transbordos', ruta=vuelta or None, _anchor='nuevos-tramos') }}">Nuevo tramo</a>
+      <a class="boton" href="{{ url_for('bloque2.transbordos', ruta=vuelta or None, _anchor='nueva-parada') }}">Nueva parada</a>
+      <a class="boton" href="{{ url_for('bloque2.transbordos', ruta=vuelta or None, _anchor='paradas-registradas') }}">Actualizar disponibilidad</a>
+      <a class="boton" href="{{ url_for('bloque2.transbordos', ruta=vuelta or None, _anchor='vias-registradas') }}">Editar</a>
+      <a class="boton peligro" href="{{ url_for('bloque2.transbordos', ruta=vuelta or None, _anchor='paradas-registradas') }}">Eliminar</a>
+    {% endif %}
+  </div>
 </section>
+{% endif %}
 
-<section class="panel">
+{% if puede_gestionar %}
+
+<section class="panel" id="nueva-via">
   <h3>Nueva vía</h3>
   <form class="formulario formulario-inline" method="post" action="{{ url_for('bloque2.accion_transbordos', accion='via-crear') }}">
     {{ csrf() }}{{ volver() }}
@@ -94,9 +112,9 @@
   </form>
 </section>
 
-<section class="panel">
+<section class="panel" id="vias-registradas">
   <h3>Vías registradas</h3>
-  <div class="tabla-caja"><table class="tabla chica"><thead><tr><th>Vía</th><th>Tipo</th><th>Estado</th><th>Tramos</th><th>Acciones</th></tr></thead><tbody>
+  <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva><thead><tr><th>Vía</th><th>Tipo</th><th>Estado</th><th>Tramos</th><th class="tabla-acciones-col" data-no-sort>Acciones</th></tr></thead><tbody>
     {% for v in vias %}<tr>
       <td>{{ v.nombre_via }}<br><span class="menor">{{ v.nombre_municipio }}, {{ v.nombre_estado }}</span></td>
       <td>{{ v.tipo|capitalize }}</td><td>{{ v.estado|capitalize }}</td>
@@ -127,21 +145,21 @@
     <label>Vía<select name="via_clave" required><option value="">Seleccione…</option>{% for v in vias %}<option value="{{ v.clave }}">{{ v.nombre_via }} · {{ v.nombre_municipio }}</option>{% endfor %}</select></label>
     <button class="boton" type="submit">Asociar vía</button>
   </form>
-  <div class="tabla-caja"><table class="tabla chica"><thead><tr><th>Ruta</th><th>Vía</th><th>Acción</th></tr></thead><tbody>
+  <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva><thead><tr><th>Ruta</th><th>Vía</th><th data-no-sort>Acción</th></tr></thead><tbody>
     {% for d in despliegues %}<tr><td>{{ d.ruta_nombre_ruta }} · {{ d.ruta_nombre_municipio }}</td><td>{{ d.via_nombre_via }} · {{ d.via_nombre_municipio }}</td>
       <td><form method="post" action="{{ url_for('bloque2.accion_transbordos', accion='via-ruta-quitar') }}">{{ csrf() }}{{ volver() }}<input type="hidden" name="ruta_clave" value="{{ d.ruta_clave }}"><input type="hidden" name="via_clave" value="{{ d.via_clave }}"><button class="mini peligro" type="submit">Desvincular</button></form></td>
     </tr>{% else %}<tr><td colspan="3" class="vacio">Sin vías asociadas a rutas.</td></tr>{% endfor %}
   </tbody></table></div>
 </section>
 
-<section class="panel">
+<section class="panel" id="nuevos-tramos">
   <h3>Tramos de vía</h3>
   <form class="formulario formulario-inline" method="post" action="{{ url_for('bloque2.accion_transbordos', accion='tramo-crear') }}">
     {{ csrf() }}{{ volver() }}
     <label>Vía<select name="via_clave" required><option value="">Seleccione…</option>{% for v in vias %}<option value="{{ v.clave }}">{{ v.nombre_via }} · {{ v.nombre_municipio }}</option>{% endfor %}</select></label>
     <button class="boton" type="submit">Agregar siguiente tramo</button>
   </form>
-  <div class="tabla-caja"><table class="tabla chica"><thead><tr><th>Vía</th><th>Número</th><th>Reordenar</th><th>Acción</th></tr></thead><tbody>
+  <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva><thead><tr><th>Vía</th><th>Número</th><th data-no-sort>Reordenar</th><th data-no-sort>Acción</th></tr></thead><tbody>
     {% for t in tramos %}<tr><td>{{ t.nombre_via }} · {{ t.nombre_municipio }}</td><td class="num">{{ t.numero_tramo }}</td>
       <td><form class="fila-accion" method="post" action="{{ url_for('bloque2.accion_transbordos', accion='tramo-editar') }}">
         {{ csrf() }}{{ volver() }}<input type="hidden" name="estado" value="{{ t.nombre_estado }}"><input type="hidden" name="municipio" value="{{ t.nombre_municipio }}"><input type="hidden" name="nombre_via" value="{{ t.nombre_via }}"><input type="hidden" name="numero_actual" value="{{ t.numero_tramo }}">
@@ -152,7 +170,7 @@
   </tbody></table></div>
 </section>
 
-<section class="panel">
+<section class="panel" id="nueva-parada">
   <h3>Nueva parada</h3>
   <form class="formulario formulario-inline" method="post" action="{{ url_for('bloque2.accion_transbordos', accion='parada-crear') }}">
     {{ csrf() }}{{ volver() }}
@@ -174,9 +192,9 @@
   </form>
 </section>
 
-<section class="panel">
+<section class="panel" id="paradas-registradas">
   <h3>Paradas registradas</h3>
-  <div class="tabla-caja"><table class="tabla chica"><thead><tr><th>Parada</th><th>Modalidad</th><th>Disponibilidad</th><th>Vías</th><th>Acciones</th></tr></thead><tbody>
+  <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva><thead><tr><th>Parada</th><th>Modalidad</th><th>Disponibilidad</th><th>Vías</th><th class="tabla-acciones-col" data-no-sort>Acciones</th></tr></thead><tbody>
     {% for p in paradas %}<tr><td>{{ p.nombre_parada }}<br><span class="menor">{{ p.codigo_oficial }}</span></td><td>{{ p.modalidad|capitalize }}</td><td>{{ p.estado_disponibilidad|capitalize }}</td>
       <td>{% for clave in p.vias %}{% for v in vias if v.clave == clave %}{{ v.nombre_via }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}—{% endfor %}</td>
       <td><details><summary class="mini">Editar</summary>
@@ -205,4 +223,5 @@
   </tbody></table></div>
 </section>
 {% endif %}
+</div>
 {% endblock %}

@@ -11,14 +11,12 @@
   <div class="barra-in">
     <a class="marca" href="{{ url_for('bloque2.rutas') }}">RutasVenezuela <span>Bloque 2 · Rutas y vias</span></a>
     <nav>
-      <a href="{{ url_for('bloque2.rutas') }}">Inicio</a>
-      <a href="{{ url_for('bloque2.rutas') }}">Rutas</a>
-      <a href="{{ url_for('bloque2.reporte_rc02') }}">Reporte RC-02</a>
-      <a href="{{ url_for('bloque2.reporte_rc06') }}">Transbordos · F-06</a>
-      {% if b2.rol in ('institucion', 'ente') %}<a href="{{ url_for('bloque2.transbordos') }}">Gestión F-06</a>{% endif %}
-      <a href="{{ url_for('bloque2.rutas') }}">Hitos</a>
-      <a href="{{ url_for('bloque2.rutas') }}">Guías</a>
-      <a href="{{ url_for('bloque2.rutas') }}">Mi cuenta</a>
+      <a class="{{ 'activo' if request.endpoint == 'bloque2.rutas' }}" href="{{ url_for('bloque2.rutas') }}">Rutas · F-02</a>
+      <a class="{{ 'activo' if request.endpoint == 'bloque2.reporte_rc02' }}" href="{{ url_for('bloque2.reporte_rc02') }}">Reporte RC-02</a>
+      <a class="{{ 'activo' if request.endpoint == 'bloque2.reporte_rc06' }}" href="{{ url_for('bloque2.reporte_rc06') }}">Transbordos · F-06</a>
+      {% if b2.rol in ('institucion', 'ente') %}<a class="{{ 'activo' if request.endpoint == 'bloque2.transbordos' }}" href="{{ url_for('bloque2.transbordos') }}">Gestión F-06</a>{% endif %}
+      <a class="{{ 'activo' if request.endpoint == 'bloque2.reporte_rc09' }}" href="{{ url_for('bloque2.reporte_rc09') }}">Viabilidad · F-09</a>
+      {% if b2.rol in ('institucion', 'ente') %}<a class="{{ 'activo' if request.endpoint == 'bloque2.incidencias' }}" href="{{ url_for('bloque2.incidencias') }}">Incidencias · F-09</a>{% endif %}
     </nav>
     <form class="actor" method="post" action="{{ url_for('bloque2.cambiar_rol') }}">
       <input type="hidden" name="csrf" value="{{ b2.csrf_token() }}">

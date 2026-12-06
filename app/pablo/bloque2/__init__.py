@@ -10,3 +10,4 @@ bp = Blueprint(
 
 from . import f02_rutas  # noqa: E402,F401
 from . import f06_rutas  # noqa: E402,F401
+from . import f09_rutas  # noqa: E402,F401

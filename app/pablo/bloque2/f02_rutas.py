@@ -41,6 +41,15 @@ def filtro_num(valor):
     return f"{numero:.2f}".replace(".", ",").rstrip("0").rstrip(",")
 
 
+@bp.app_template_filter("b2_duracion")
+def filtro_duracion(valor):
+    if valor is None:
+        return "—"
+    total_min = round(float(valor) * 60)
+    horas, minutos = divmod(total_min, 60)
+    return f"{horas} h {minutos:02d} min" if minutos else f"{horas} h"
+
+
 @bp.app_template_filter("b2_fecha_hora")
 def filtro_fecha(valor):
     return valor.strftime("%d/%m/%Y %H:%M") if valor else "—"

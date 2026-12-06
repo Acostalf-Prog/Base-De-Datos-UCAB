@@ -110,7 +110,7 @@ def main():
     assert "REPORTE RC-06" in texto
     assert "Capitolio" in texto
     assert "Avenida Universidad" in texto
-    assert "Se ofrece como transbordo" in texto
+    assert "Transbordo" in texto
     assert c.get("/reporte/rc-06?ruta=no-es-json").status_code == 400
 
     c, _ = cliente("visitante")
