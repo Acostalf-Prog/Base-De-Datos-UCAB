@@ -2,6 +2,8 @@
 import sys
 from pathlib import Path
 
+from flask import Flask, url_for
+
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))
 
@@ -93,6 +95,24 @@ def cliente(rol="visitante"):
 
 
 def main():
+    assert "b2_num" in app.jinja_env.filters
+    assert "b2_fecha_hora" in app.jinja_env.filters
+    with app.test_request_context("/rutas"):
+        contexto = rutas.b2_contexto()
+        assert set(contexto) == {"b2"}
+        assert {"rol", "etiquetas_rol", "csrf_token", "url_con"} <= set(contexto["b2"])
+
+    app_con_prefijo = Flask(__name__)
+    app_con_prefijo.secret_key = app.secret_key
+    app_con_prefijo.config["TESTING"] = True
+    app_con_prefijo.register_blueprint(run_pablo.bloque2_bp, url_prefix="/b2")
+    with app_con_prefijo.test_request_context():
+        assert url_for("bloque2.rutas") == "/b2/rutas"
+        assert url_for("bloque2.api_municipios") == "/b2/api/municipios"
+    respuesta = app_con_prefijo.test_client().get("/b2/rutas")
+    assert respuesta.status_code == 200
+    assert 'href="/b2/reporte/rc-02"' in respuesta.get_data(as_text=True)
+
     c, _ = cliente()
     r = c.get("/rutas")
     assert r.status_code == 200

@@ -1,6 +1,6 @@
 {% extends "bloque2/base.html" %}
 {% block titulo %}F-06 · Transbordos{% endblock %}
-{% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ b2.csrf_token() }}">{% endmacro %}
 {% macro volver() %}<input type="hidden" name="volver_ruta" value="{{ vuelta }}">{% endmacro %}
 {% macro selector_vias(nombre, seleccionadas=[]) %}
   <fieldset><legend>Vías conectadas</legend>
@@ -17,7 +17,7 @@
   </div>
   <div class="acciones noimprimir">
     {% if puede_gestionar %}<a class="boton secundario" href="{{ url_for('bloque2.reporte_rc06') }}">Vista de consulta</a>{% else %}
-      {% if rol in ('institucion', 'ente') %}<a class="boton secundario" href="{{ url_for('bloque2.transbordos') }}">Gestionar infraestructura</a>{% endif %}
+      {% if b2.rol in ('institucion', 'ente') %}<a class="boton secundario" href="{{ url_for('bloque2.transbordos') }}">Gestionar infraestructura</a>{% endif %}
     {% endif %}
     <button class="boton" type="button" onclick="window.print()">Imprimir / Guardar PDF</button>
   </div>
@@ -58,7 +58,7 @@
     <thead><tr><th>Código</th><th>Parada</th><th>Modalidad</th><th>Tarifa</th><th>Accesibilidad</th><th>Disponibilidad</th><th>Vía</th><th>Incidencia activa</th><th>Se ofrece como transbordo</th></tr></thead>
     <tbody>{% for p in paradas_reporte %}<tr>
       <td>{{ p.codigo_oficial }}</td><td>{{ p.nombre_parada }}</td><td>{{ p.modalidad|capitalize }}</td>
-      <td class="num">{{ p.tarifa_basica|num }}</td><td>{{ p.nivel_accesibilidad }}</td>
+      <td class="num">{{ p.tarifa_basica|b2_num }}</td><td>{{ p.nivel_accesibilidad }}</td>
       <td>{{ p.estado_disponibilidad|capitalize }}</td><td>{{ p.nombre_via }}</td>
       <td>{{ 'Sí' if p.incidencia_activa else 'No' }}</td>
       <td><span class="insignia {{ 'bien' if p.se_ofrece_transbordo else 'aviso' }}">{{ 'Sí' if p.se_ofrece_transbordo else 'No' }}</span></td>

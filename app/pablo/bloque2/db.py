@@ -6,6 +6,7 @@ _pools = {}
 
 
 def _preparar_sesion(conexion, _etiqueta):
+    conexion.call_timeout = 15000
     with conexion.cursor() as cur:
         cur.execute(f"ALTER SESSION SET CURRENT_SCHEMA = {config.ESQUEMA}")
 
@@ -22,6 +23,8 @@ def _pool(rol):
             max=4,
             increment=1,
             session_callback=_preparar_sesion,
+            getmode=oracledb.POOL_GETMODE_TIMEDWAIT,
+            wait_timeout=5000,
         )
     return _pools[rol]
 

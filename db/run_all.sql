@@ -43,6 +43,7 @@ PROMPT === [4/4] Cargando datos de prueba ===
 @@pablo/05_pablo_puntos_hito.sql
 @@manuel/05_manuel_datos.sql
 @@alonso/05_alonso_datos.sql
+@@manuel/05b_manuel_datos_ampliacion.sql
 @@pablo/05_pablo_datos.sql
 
 PROMPT === Verificación rápida de auditoría de integridad ===

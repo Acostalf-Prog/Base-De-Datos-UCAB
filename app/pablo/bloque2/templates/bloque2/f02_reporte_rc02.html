@@ -1,12 +1,12 @@
 {% extends "bloque2/base.html" %}
 {% block titulo %}Reporte RC-02{% endblock %}
 {% macro cabecera(col, etiqueta) %}
-<th><a class="orden" href="{{ url_con('bloque2.reporte_rc02', orden=col, dir=('desc' if orden == col and direccion == 'asc' else 'asc'), pagina=1) }}">{{ etiqueta }} {% if orden == col %}{{ '▲' if direccion == 'asc' else '▼' }}{% else %}↕{% endif %}</a></th>
+<th><a class="orden" href="{{ b2.url_con('bloque2.reporte_rc02', orden=col, dir=('desc' if orden == col and direccion == 'asc' else 'asc'), pagina=1) }}">{{ etiqueta }} {% if orden == col %}{{ '▲' if direccion == 'asc' else '▼' }}{% else %}↕{% endif %}</a></th>
 {% endmacro %}
 {% block contenido %}
 <div class="cabecera">
   <div><p class="etiqueta">REPORTE RC-02</p><h1>Rutas por categoría y territorio</h1><p class="sub">Rutas de una categoría dentro de un municipio o estado, con origen, duración, dificultad y horario.</p></div>
-  <div class="acciones noimprimir"><a class="boton secundario" href="{{ url_con('bloque2.rutas_csv') }}">Descargar CSV</a><button class="boton" type="button" onclick="window.print()">Imprimir / Guardar PDF</button></div>
+  <div class="acciones noimprimir"><a class="boton secundario" href="{{ b2.url_con('bloque2.rutas_csv') }}">Descargar CSV</a><button class="boton" type="button" onclick="window.print()">Imprimir / Guardar PDF</button></div>
 </div>
 <form class="filtros noimprimir" method="get" action="{{ url_for('bloque2.reporte_rc02') }}">
   <input type="hidden" name="orden" value="{{ orden }}"><input type="hidden" name="dir" value="{{ direccion }}">
@@ -24,13 +24,13 @@
     {{ cabecera('ruta', 'Ruta') }}{{ cabecera('municipio', 'Municipio de origen') }}{{ cabecera('estado', 'Estado de origen') }}{{ cabecera('duracion', 'Duración') }}{{ cabecera('dificultad', 'Dificultad') }}{{ cabecera('horario', 'Mejor horario') }}{{ cabecera('categoria', 'Categoría') }}
   </tr></thead><tbody>
   {% for f in filas %}<tr>
-    <td><a href="{{ url_con('bloque2.reporte_rc02', e=f.nombre_estado, m=f.nombre_municipio, r=f.nombre_ruta) }}">{{ f.nombre_ruta }}</a></td><td>{{ f.nombre_municipio }}</td><td>{{ f.nombre_estado }}</td><td class="num">{{ f.duracion_estimada|num }} h</td><td>{{ f.nivel_dificultad|capitalize }}</td><td>{{ f.mejor_horario_inicio }}</td><td>{{ f.categorias or '—' }}</td>
+    <td><a href="{{ b2.url_con('bloque2.reporte_rc02', e=f.nombre_estado, m=f.nombre_municipio, r=f.nombre_ruta) }}">{{ f.nombre_ruta }}</a></td><td>{{ f.nombre_municipio }}</td><td>{{ f.nombre_estado }}</td><td class="num">{{ f.duracion_estimada|b2_num }} h</td><td>{{ f.nivel_dificultad|capitalize }}</td><td>{{ f.mejor_horario_inicio }}</td><td>{{ f.categorias or '—' }}</td>
   </tr>{% else %}<tr><td colspan="7" class="vacio">No hay rutas para mostrar.</td></tr>{% endfor %}
   </tbody></table></div>
   {% if paginas > 1 %}<nav class="paginacion noimprimir">
-    {% if pagina > 1 %}<a href="{{ url_con('bloque2.reporte_rc02', pagina=pagina-1) }}">‹ Anterior</a>{% else %}<span class="inactivo">‹ Anterior</span>{% endif %}
-    {% for n in ventana %}{% if n is none %}<span class="puntos">…</span>{% elif n == pagina %}<span class="actual">{{ n }}</span>{% else %}<a href="{{ url_con('bloque2.reporte_rc02', pagina=n) }}">{{ n }}</a>{% endif %}{% endfor %}
-    {% if pagina < paginas %}<a href="{{ url_con('bloque2.reporte_rc02', pagina=pagina+1) }}">Siguiente ›</a>{% else %}<span class="inactivo">Siguiente ›</span>{% endif %}
+    {% if pagina > 1 %}<a href="{{ b2.url_con('bloque2.reporte_rc02', pagina=pagina-1) }}">‹ Anterior</a>{% else %}<span class="inactivo">‹ Anterior</span>{% endif %}
+    {% for n in ventana %}{% if n is none %}<span class="puntos">…</span>{% elif n == pagina %}<span class="actual">{{ n }}</span>{% else %}<a href="{{ b2.url_con('bloque2.reporte_rc02', pagina=n) }}">{{ n }}</a>{% endif %}{% endfor %}
+    {% if pagina < paginas %}<a href="{{ b2.url_con('bloque2.reporte_rc02', pagina=pagina+1) }}">Siguiente ›</a>{% else %}<span class="inactivo">Siguiente ›</span>{% endif %}
   </nav>{% endif %}
 </section>
 
@@ -45,10 +45,10 @@
 </section>
 <div class="rejilla">
   <section class="panel"><h3>Guías adscritos</h3><div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva><thead><tr><th>Licencia</th><th>RTN</th><th>Tarifa horaria</th><th>Zona</th></tr></thead><tbody>
-    {% for g in guias %}<tr><td>{{ g.codigo_licencia }}</td><td>{{ g.rtn }}</td><td>{{ g.tarifa_horaria|num }}</td><td>{{ g.zona_asignada }}</td></tr>{% else %}<tr><td colspan="4" class="vacio">Sin guías adscritos.</td></tr>{% endfor %}
+    {% for g in guias %}<tr><td>{{ g.codigo_licencia }}</td><td>{{ g.rtn }}</td><td>{{ g.tarifa_horaria|b2_num }}</td><td>{{ g.zona_asignada }}</td></tr>{% else %}<tr><td colspan="4" class="vacio">Sin guías adscritos.</td></tr>{% endfor %}
   </tbody></table></div></section>
   <section class="panel"><h3>Historial de recorridos</h3><div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva><thead><tr><th>Visitante</th><th>Inicio</th><th>Completado</th></tr></thead><tbody>
-    {% for rr in recorridos %}<tr><td>{{ rr.tipo_documento }} {{ rr.numero_documento }}</td><td>{{ rr.fecha_hora_inicio|fecha_hora }}</td><td>{{ 'Sí' if rr.completado == 1 else 'No' }}</td></tr>{% else %}<tr><td colspan="3" class="vacio">Sin recorridos registrados.</td></tr>{% endfor %}
+    {% for rr in recorridos %}<tr><td>{{ rr.tipo_documento }} {{ rr.numero_documento }}</td><td>{{ rr.fecha_hora_inicio|b2_fecha_hora }}</td><td>{{ 'Sí' if rr.completado == 1 else 'No' }}</td></tr>{% else %}<tr><td colspan="3" class="vacio">Sin recorridos registrados.</td></tr>{% endfor %}
   </tbody></table></div></section>
 </div>
 {% endif %}

@@ -18,7 +18,7 @@ FILTROS = ("q", "estado", "municipio", "categoria")
 
 
 @bp.app_context_processor
-def contexto():
+def b2_contexto():
     def url_con(endpoint=None, **cambios):
         args = request.args.to_dict()
         for clave, valor in cambios.items():
@@ -27,11 +27,13 @@ def contexto():
             else:
                 args[clave] = valor
         return url_for(endpoint or request.endpoint, **args)
-    return dict(rol=rol_actual(), etiquetas_rol=config.ETIQUETAS_ROL,
-                csrf_token=token_csrf, url_con=url_con)
+    return {"b2": {
+        "rol": rol_actual(), "etiquetas_rol": config.ETIQUETAS_ROL,
+        "csrf_token": token_csrf, "url_con": url_con,
+    }}
 
 
-@bp.app_template_filter("num")
+@bp.app_template_filter("b2_num")
 def filtro_num(valor):
     if valor is None:
         return "—"
@@ -39,7 +41,7 @@ def filtro_num(valor):
     return f"{numero:.2f}".replace(".", ",").rstrip("0").rstrip(",")
 
 
-@bp.app_template_filter("fecha_hora")
+@bp.app_template_filter("b2_fecha_hora")
 def filtro_fecha(valor):
     return valor.strftime("%d/%m/%Y %H:%M") if valor else "—"
 

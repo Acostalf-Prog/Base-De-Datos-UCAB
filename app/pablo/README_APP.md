@@ -26,3 +26,5 @@ python run_pablo.py
 Abrir `http://127.0.0.1:5001`.
 
 Requiere los scripts del bloque 2, las claves foraneas cruzadas, el PL/SQL y el script 06 de seguridad. Para aplicar cambios del DDL/PLSQL en una base de desarrollo, ejecute la integración SQL después de respaldar los datos: el script 02 recrea las tablas del Bloque 2 y elimina los datos que ya estuvieran cargados.
+
+Al integrar el blueprint `bloque2` en la aplicación conjunta, puede registrarse con el prefijo `/b2`. Las plantillas generan las URL con `url_for`; el contexto y los filtros de plantilla propios usan el prefijo `b2` para evitar colisiones.
