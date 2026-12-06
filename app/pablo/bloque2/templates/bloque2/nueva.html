@@ -1,0 +1,23 @@
+{% extends "bloque2/base.html" %}
+{% block titulo %}Nueva ruta{% endblock %}
+{% block contenido %}
+<div class="cabecera"><div><h1>Nueva {{ 'ruta fija' if tipo == 'fija' else 'ruta dinámica' }}</h1></div></div>
+<section class="panel">
+<form class="formulario" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="tipo" value="{{ tipo }}">
+  <label>Estado<select name="e" required><option value="">Seleccione…</option>{% for e in estados %}<option {{ 'selected' if v.e == e }}>{{ e }}</option>{% endfor %}</select></label>
+  <label>Municipio<input name="m" value="{{ v.m or '' }}" required></label>
+  <label>Nombre de la ruta<input name="r" value="{{ v.r or '' }}" required></label>
+  <label>Duración estimada (horas)<input name="duracion" value="{{ v.duracion or '' }}" required></label>
+  <label>Mejor horario de inicio<input name="horario" value="{{ v.horario or '' }}" placeholder="08:00" required></label>
+  <label>Dificultad<select name="dificultad"><option>baja</option><option>media</option><option>alta</option></select></label>
+  <label>IDs de puntos (mínimo dos)<input name="puntos" value="{{ v.puntos or '' }}" placeholder="2101|2102|2103" required></label>
+  {% if tipo == 'dinamica' %}
+    <label>Tipo de documento<input name="tipo_documento" value="{{ v.tipo_documento or 'cédula' }}" required></label>
+    <label>Número de documento<input name="numero_documento" value="{{ v.numero_documento or '' }}" required></label>
+  {% endif %}
+  <fieldset><legend>Categorías</legend>{% for c in categorias %}<label class="radio"><input type="checkbox" name="categorias" value="{{ c }}" {{ 'checked' if c in seleccionadas }}> {{ c }}</label>{% endfor %}</fieldset>
+  <button class="boton" type="submit">Crear ruta</button><a class="boton secundario" href="{{ url_for('bloque2.rutas') }}">Cancelar</a>
+</form>
+</section>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "bloque2/base.html" %}
+{% block titulo %}{{ ruta.nombre_ruta }}{% endblock %}
+{% macro clave_form() %}
+<input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<input type="hidden" name="e" value="{{ k[0] }}"><input type="hidden" name="m" value="{{ k[1] }}"><input type="hidden" name="r" value="{{ k[2] }}">
+{% endmacro %}
+{% block contenido %}
+<p class="migas"><a href="{{ url_for('bloque2.rutas') }}">Rutas</a> › {{ ruta.nombre_estado }} › {{ ruta.nombre_municipio }}</p>
+<div class="cabecera">
+  <div><h1>{{ ruta.nombre_ruta }}</h1><p class="sub"><span class="insignia bien">{{ ruta.tipo }}</span>{% for c in categorias %}<span class="insignia neutra">{{ c }}</span>{% endfor %}</p></div>
+</div>
+<div class="rejilla">
+  <section class="panel">
+    <h2>Datos de la ruta</h2>
+    <dl class="datos"><dt>Origen</dt><dd>{{ ruta.nombre_municipio }}, {{ ruta.nombre_estado }}</dd><dt>Duración</dt><dd>{{ ruta.duracion_estimada|num }} h</dd><dt>Dificultad</dt><dd>{{ ruta.nivel_dificultad }}</dd><dt>Mejor horario</dt><dd>{{ ruta.mejor_horario_inicio }}</dd></dl>
+  </section>
+  <section class="panel ancho">
+    <h2>Composición ordenada</h2>
+    <table class="tabla chica"><thead><tr><th>Orden</th><th>Tipo</th><th>Punto / hito / parada</th><th>ID</th></tr></thead><tbody>
+    {% for p in composicion %}<tr><td class="num">{{ p.orden }}</td><td>{{ p.tipo }}</td><td>{{ p.nombre or 'Sin nombre asociado' }}</td><td class="num">{{ p.id_punto_de_ruta }}</td></tr>
+    {% else %}<tr><td colspan="4" class="vacio">Sin composición registrada.</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  <section class="panel"><h2>Vías</h2>{% if vias %}<ul>{% for v in vias %}<li>{{ v.nombre_via }} · {{ v.tipo }} · {{ v.estado }}</li>{% endfor %}</ul>{% else %}<p class="menor">Sin vías asociadas.</p>{% endif %}</section>
+  <section class="panel"><h2>Guías adscritos</h2>{% if guias %}<table class="tabla chica"><thead><tr><th>Licencia</th><th>RTN</th><th>Tarifa</th></tr></thead><tbody>{% for g in guias %}<tr><td>{{ g.codigo_licencia }}</td><td>{{ g.rtn }}</td><td>{{ g.tarifa_horaria|num }} USD/h</td></tr>{% endfor %}</tbody></table>{% else %}<p class="menor">Sin guías adscritos.</p>{% endif %}</section>
+  <section class="panel ancho"><h2>Historial de recorridos realizados</h2><table class="tabla chica"><thead><tr><th>Visitante</th><th>Inicio</th><th>Completado</th></tr></thead><tbody>{% for rr in recorridos %}<tr><td>{{ rr.tipo_documento }} {{ rr.numero_documento }}</td><td>{{ rr.fecha_hora_inicio|fecha_hora }}</td><td>{{ 'Sí' if rr.completado == 1 else 'No' }}</td></tr>{% else %}<tr><td colspan="3" class="vacio">Sin recorridos registrados.</td></tr>{% endfor %}</tbody></table></section>
+</div>
+
+<section class="panel gestion">
+  <h2>Gestión de la ruta</h2>
+  {% if (ruta.tipo == 'fija' and rol == 'ente') or (ruta.tipo == 'dinamica' and rol == 'visitante') %}
+  <div class="rejilla">
+    <form class="formulario" method="post" action="{{ url_for('bloque2.accion', nombre='editar') }}">{{ clave_form() }}
+      <h3>Editar ruta</h3><label>Duración (horas)<input name="duracion" value="{{ ruta.duracion_estimada }}" required></label>
+      <label>Mejor horario<input name="horario" value="{{ ruta.mejor_horario_inicio }}" placeholder="08:00" required></label>
+      <label>Dificultad<select name="dificultad">{% for d in ('baja','media','alta') %}<option {{ 'selected' if d == ruta.nivel_dificultad }}>{{ d }}</option>{% endfor %}</select></label>
+      <button class="boton" type="submit">Guardar</button>
+    </form>
+    <form class="formulario" method="post" action="{{ url_for('bloque2.accion', nombre='composicion') }}">{{ clave_form() }}
+      <h3>Composición</h3><label>IDs de puntos en orden<input name="puntos" placeholder="2101|2102|2103" required></label><button class="boton" type="submit">Reemplazar composición</button>
+    </form>
+    <form class="formulario" method="post" action="{{ url_for('bloque2.accion', nombre='categoria-agregar') }}">{{ clave_form() }}
+      <h3>Categorías</h3>
+      {% for c in categorias %}<button class="mini peligro" type="submit" formaction="{{ url_for('bloque2.accion', nombre='categoria-quitar') }}" name="categoria" value="{{ c }}">{{ c }} ×</button>{% endfor %}
+      <select name="categoria" required><option value="">Agregar categoría…</option>{% for c in todas_categorias if c not in categorias %}<option>{{ c }}</option>{% endfor %}</select><button class="boton" type="submit">Agregar</button>
+    </form>
+  </div>
+  {% else %}
+    <p class="menor">La gestión está limitada al experto para rutas fijas y al visitante para rutas dinámicas.</p>
+  {% endif %}
+  {% if ruta.tipo == 'dinamica' and rol == 'visitante' %}
+  <div class="rejilla">
+    <form class="formulario" method="post" action="{{ url_for('bloque2.accion', nombre='eliminar') }}" onsubmit="return confirm('¿Eliminar esta ruta dinámica?')">{{ clave_form() }}<h3>Eliminar ruta dinámica</h3><button class="boton peligro" type="submit">Eliminar</button></form>
+    <form class="formulario" method="post" action="{{ url_for('bloque2.accion', nombre='recorrido') }}">{{ clave_form() }}
+      <h3>Registrar recorrido</h3><label>Tipo<input name="tipo_documento" value="cédula" required></label><label>Número<input name="numero_documento" required></label><label>Inicio<input type="datetime-local" name="fecha_hora" required></label><label class="radio"><input type="checkbox" name="completado" value="1"> Recorrido completado</label><button class="boton" type="submit">Registrar</button>
+    </form>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

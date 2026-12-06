@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Rutas{% endblock %} · RutasVenezuela</title>
+  <link rel="stylesheet" href="{{ url_for('bloque2.static', filename='bloque2.css') }}">
+</head>
+<body>
+<header class="barra">
+  <div class="barra-in">
+    <a class="marca" href="{{ url_for('bloque2.rutas') }}">RutasVenezuela <span>Bloque 2 · Rutas y vias</span></a>
+    <nav>
+      <a href="{{ url_for('bloque2.rutas') }}">Inicio</a>
+      <a href="{{ url_for('bloque2.rutas') }}">Rutas</a>
+      <a href="{{ url_for('bloque2.rutas') }}">Hitos</a>
+      <a href="{{ url_for('bloque2.rutas') }}">Guías</a>
+      <a href="{{ url_for('bloque2.rutas') }}">Mi cuenta</a>
+    </nav>
+    <form class="actor" method="post" action="{{ url_for('bloque2.cambiar_rol') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+      <label for="rol-sel">Actor</label>
+      <select id="rol-sel" name="rol" onchange="this.form.submit()">
+        {% for clave, etiqueta in etiquetas_rol.items() %}
+          <option value="{{ clave }}" {{ 'selected' if clave == rol }}>{{ etiqueta }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+</header>
+<main class="contenedor">
+  {% with mensajes = get_flashed_messages(with_categories=true) %}
+    {% for tipo, texto in mensajes %}
+      <div class="aviso aviso-{{ tipo }}">{{ texto }}</div>
+    {% endfor %}
+  {% endwith %}
+  {% block contenido %}{% endblock %}
+</main>
+<footer class="pie">RutasVenezuela · Módulo F-02 — Pablo Morillo</footer>
+</body>
+</html>
