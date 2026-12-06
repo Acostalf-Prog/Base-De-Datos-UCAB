@@ -115,35 +115,18 @@ BEGIN
   END LOOP;
 END;
 /
-
-CREATE OR REPLACE FUNCTION fn_rls_visitante(
-  p_schema IN VARCHAR2,
-  p_objeto IN VARCHAR2
-) RETURN VARCHAR2
-AS
+-- Retirar la política RLS defectuosa si ya existe.
 BEGIN
-  IF SYS_CONTEXT('RUTAS_CTX', 'TIPO_ACTOR') <> 'VISITANTE'
-     OR SYS_CONTEXT('RUTAS_CTX', 'TIPO_DOCUMENTO') IS NULL
-     OR SYS_CONTEXT('RUTAS_CTX', 'NUMERO_DOCUMENTO') IS NULL THEN
-    RETURN '1 = 0';
-  END IF;
-
-  RETURN
-    'tipo_documento = SYS_CONTEXT(''RUTAS_CTX'', ''TIPO_DOCUMENTO'') ' ||
-    'AND numero_documento = SYS_CONTEXT(''RUTAS_CTX'', ''NUMERO_DOCUMENTO'')';
-END;
-/
-
-BEGIN
-  DBMS_RLS.ADD_POLICY(
-    object_schema   => 'RUTAS',
-    object_name     => 'VISITANTE',
-    policy_name     => 'POL_VISITANTE_PROPIO',
-    function_schema => 'RUTAS',
-    policy_function => 'FN_RLS_VISITANTE',
-    statement_types => 'SELECT,INSERT,UPDATE,DELETE',
-    update_check    => TRUE
+  DBMS_RLS.DROP_POLICY(
+    object_schema => 'RUTAS',
+    object_name   => 'VISITANTE',
+    policy_name   => 'POL_VISITANTE_PROPIO'
   );
+EXCEPTION
+  WHEN OTHERS THEN
+    IF SQLCODE != -28102 THEN
+      RAISE;
+    END IF;
 END;
 /
 
@@ -208,3 +191,8 @@ GRANT SELECT ON rutas.vw_comercio_publico TO rol_institucion;
 GRANT SELECT ON rutas.vw_comercio_publico TO rol_ente_turismo;
 GRANT SELECT ON rutas.vw_comercio_publico TO rol_comercio;
 GRANT SELECT ON rutas.vw_comercio_publico TO rol_guia;
+
+SELECT policy_name
+FROM all_policies
+WHERE object_owner = 'RUTAS'
+  AND object_name = 'VISITANTE';

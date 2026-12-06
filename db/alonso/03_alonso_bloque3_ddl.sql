@@ -1,5 +1,6 @@
 -- =====================================================================
 -- RutasVenezuela · Segunda Entrega · Sistemas de Bases de Datos (UCAB)
+-- *** COPIA DE PRUEBA DE MANUEL: NO SUBIR A GITHUB. Cambios: DROP TABLE IF EXISTS y 6 CREATE INDEX redundantes comentados. ***
 -- Script 03 · DDL del Bloque 3 «Actores y Economía Local»
 -- Autoría: Alonso Enrique Acosta Vera--
 -- =====================================================================
@@ -13,22 +14,22 @@ EXCEPTION WHEN OTHERS THEN NULL;
 END;
 /
 
-DROP TABLE credencial_digital          CASCADE CONSTRAINTS;
-DROP TABLE incluye                     CASCADE CONSTRAINTS;
-DROP TABLE experiencia_promocional     CASCADE CONSTRAINTS;
-DROP TABLE guia_idioma                 CASCADE CONSTRAINTS;
-DROP TABLE guia_especialidad           CASCADE CONSTRAINTS;
-DROP TABLE guia_o_baquiano             CASCADE CONSTRAINTS;
-DROP TABLE visitante_accesibilidad     CASCADE CONSTRAINTS;
-DROP TABLE visitante                   CASCADE CONSTRAINTS;
-DROP TABLE opera_cerca                 CASCADE CONSTRAINTS;
-DROP TABLE comercio_horario_comercial  CASCADE CONSTRAINTS;
-DROP TABLE comercio_o_aliado           CASCADE CONSTRAINTS;
-DROP TABLE funcionario_publico         CASCADE CONSTRAINTS;
-DROP TABLE institucion                 CASCADE CONSTRAINTS;
-DROP TABLE reportante                  CASCADE CONSTRAINTS;
-DROP TABLE validador                   CASCADE CONSTRAINTS;
-DROP TABLE objeto_reservable           CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS credencial_digital          CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS incluye                     CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS experiencia_promocional     CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS guia_idioma                 CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS guia_especialidad           CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS guia_o_baquiano             CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS visitante_accesibilidad     CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS visitante                   CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS opera_cerca                 CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS comercio_horario_comercial  CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS comercio_o_aliado           CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS funcionario_publico         CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS institucion                 CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS reportante                  CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS validador                   CASCADE CONSTRAINTS;
+DROP TABLE IF EXISTS objeto_reservable           CASCADE CONSTRAINTS;
 
 
 -- ---------- 1. Categorías (claves sustitutas) ----------
@@ -257,13 +258,13 @@ CREATE TABLE credencial_digital (
 );
 
 -- ---------- 7. Índices auxiliares para búsquedas y FKs ----------
-CREATE INDEX ix_func_reportante    ON funcionario_publico (id_reportante);
-CREATE INDEX ix_comercio_obj_res   ON comercio_o_aliado (id_objeto_reservable);
-CREATE INDEX ix_comercio_validador ON comercio_o_aliado (id_validador);
+-- [PRUEBA: redundante con UNIQUE] CREATE INDEX ix_func_reportante    ON funcionario_publico (id_reportante);
+-- [PRUEBA: redundante con UNIQUE] CREATE INDEX ix_comercio_obj_res   ON comercio_o_aliado (id_objeto_reservable);
+-- [PRUEBA: redundante con UNIQUE] CREATE INDEX ix_comercio_validador ON comercio_o_aliado (id_validador);
 CREATE INDEX ix_opera_cerca_hito   ON opera_cerca (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito);
-CREATE INDEX ix_vis_reportante     ON visitante (id_reportante);
-CREATE INDEX ix_guia_reportante    ON guia_o_baquiano (id_reportante);
-CREATE INDEX ix_guia_validador     ON guia_o_baquiano (id_validador);
+-- [PRUEBA: redundante con UNIQUE] CREATE INDEX ix_vis_reportante     ON visitante (id_reportante);
+-- [PRUEBA: redundante con UNIQUE] CREATE INDEX ix_guia_reportante    ON guia_o_baquiano (id_reportante);
+-- [PRUEBA: redundante con UNIQUE] CREATE INDEX ix_guia_validador     ON guia_o_baquiano (id_validador);
 CREATE INDEX ix_exp_ruta           ON experiencia_promocional (nombre_estado, nombre_municipio, nombre_ruta);
 CREATE INDEX ix_cred_visitante     ON credencial_digital (tipo_documento, numero_documento);
 CREATE INDEX ix_cred_validador     ON credencial_digital (id_validador);
