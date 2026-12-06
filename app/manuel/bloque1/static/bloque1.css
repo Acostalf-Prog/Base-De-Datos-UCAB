@@ -126,3 +126,22 @@ input:focus,select:focus{outline:2px solid #8bc3d0;border-color:var(--marca)}
 .gestion-ra{background:#fdf6e3;border-color:#f0d68f;margin-top:1.2rem}
 .gestion-ra .acciones{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
 a.mini{display:inline-block;font-size:.8rem;padding:.15rem .5rem;border:1px solid var(--linea);border-radius:6px}
+
+/* F-08 · observatorio territorial (M-08) y CRUD-08 */
+.indicadores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;margin:.6rem 0 1rem}
+@media(max-width:900px){.indicadores{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.indicador{background:var(--panel);border:1px solid var(--linea);border-radius:var(--radio);padding:.8rem 1rem;display:flex;flex-direction:column;gap:.1rem}
+.indicador strong{font-size:2rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.indicador span{font-size:.82rem;color:var(--suave)}
+.indicador.alerta{background:var(--alerta-f);border-color:#f0c9a8} .indicador.alerta strong{color:var(--alerta-t)}
+.resumen-sev{margin:.2rem 0 .6rem}
+.nota-ter{margin:-.4rem 0 1rem;max-width:90ch}
+.detalle-hitos{margin-top:1.2rem} .detalle-hitos summary{cursor:pointer;font-weight:600}
+.en-linea{display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap}
+.en-linea label{display:flex;flex-direction:column;gap:.15rem;font-size:.8rem;color:var(--suave)}
+.alta{margin-bottom:.8rem}
+.acciones-fila{display:flex;gap:.6rem;align-items:flex-start;flex-wrap:wrap}
+details.renombrar summary{list-style:none;display:inline-block}
+details.renombrar[open]{padding-bottom:.3rem}
+.panel.sep{margin-top:1rem}
+.tabla tbody tr.fila-sel{background:#e3eef2}

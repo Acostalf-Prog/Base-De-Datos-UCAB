@@ -24,6 +24,8 @@ from bloque1 import consultas, db, errores, rutas  # noqa: E402
 # ------------------------------------------------------------------ base simulada
 LOG = []          # (sql, binds)
 FALLAR = {}       # fragmento de SQL -> excepción a lanzar
+FILAS = {}        # fragmento de SQL -> filas afectadas que informa una sentencia de escritura (por defecto 1)
+DEPENDIENTES = {}  # nombre de la tabla hija -> cantidad de dependientes que informa el conteo (por defecto 0)
 HITOS = [dict(nombre_estado="Mérida", nombre_municipio="Libertador", nombre_parroquia="Milla",
               nombre_hito=f"Hito {i:02d}", estado_operativo="disponible", libre_acceso=i % 2,
               categorias="Plaza, Monumento", n_eventos=i % 3, calificacion=None if i % 4 == 0 else 4.5)
@@ -42,12 +44,54 @@ def error_oracle(codigo, mensaje, prefijo="ORA"):
     return oracledb.DatabaseError(ErrOra(codigo, mensaje, prefijo))
 
 
+
+LISTAS_F08 = {"estado": ["Distrito Capital", "Mérida <b>"], "municipio": ["Libertador", "Sucre"],
+              "parroquia": ["Catedral", "Altagracia"], "categoria": ["Plaza", "Museo"]}
+
+
+def sim_observatorio(s):
+    if "AS rutas_afectadas" in s:
+        return [dict(hitos=3, rutas=2, incidencias=3, rutas_afectadas=2)]
+    if "AS en_restauracion" in s:
+        return [dict(nombre_categoria="Plaza <i>", disponible=1, en_restauracion=0, clausurado=0, cerrado=0, total=1),
+                dict(nombre_categoria="Monumento", disponible=1, en_restauracion=0, clausurado=1, cerrado=0, total=2)]
+    if "AS brecha" in s:
+        return [dict(nombre_categoria="Museo", n_hitos=0, n_rutas=0, brecha="Sin hitos ni rutas".ljust(30)),
+                dict(nombre_categoria="Iglesia", n_hitos=1, n_rutas=0, brecha="Sin rutas".ljust(30))]
+    if "AS custodia" in s:
+        return [dict(numero_reporte=1, severidad="crítica", fecha_estimada_resolucion=date(2027, 1, 1),
+                     tipo="via  ", elemento="Calle <b>Oeste</b> 2", nombre_municipio="Libertador",
+                     nombre_parroquia=None, custodia=None, n_rutas=1, rutas="Casco Histórico (Libertador)"),
+                dict(numero_reporte=4, severidad="media", fecha_estimada_resolucion=date(2027, 1, 5),
+                     tipo="hito", elemento="Catedral de Caracas", nombre_municipio="Libertador",
+                     nombre_parroquia="Catedral", custodia="Institución X", n_rutas=2,
+                     rutas="Casco Histórico (Libertador); Centro Accesible (Libertador)"),
+                dict(numero_reporte=7, severidad="baja", fecha_estimada_resolucion=date(2027, 1, 9),
+                     tipo="hito", elemento="Panteón", nombre_municipio="Libertador",
+                     nombre_parroquia="Altagracia", custodia=None, n_rutas=0, rutas=None)]
+    if "FETCH FIRST 500" in s:
+        return [dict(nombre_estado="Distrito Capital", nombre_municipio="Libertador", nombre_parroquia="Catedral",
+                     nombre_hito="Plaza <u>Bolívar</u>", estado_operativo="disponible", instituciones="Institución X")]
+    raise AssertionError("consulta del observatorio no prevista: " + s[:100])
+
+
 def sim_consultar(rol, sql, binds=None):
     LOG.append((sql, dict(binds or {})))
     for frag, exc in FALLAR.items():
         if frag in sql:
             raise exc
     s = " ".join(sql.split())
+    if s.startswith("WITH hitos_t AS"):                    # F-08 · observatorio territorial
+        return sim_observatorio(s)
+    m = re.match(r"SELECT COUNT\(\*\) AS n FROM (\w+) d WHERE", s)
+    if m:                                                   # CRUD-08 · dependientes de un registro
+        return [{"n": DEPENDIENTES.get(m.group(1), 0)}]
+    m = re.match(r"SELECT x\.(\w+) AS nombre, (.*) FROM (\w+) x", s)
+    if m:                                                   # CRUD-08 · listado de un catálogo
+        nombres = LISTAS_F08.get(m.group(3), ["Uno <b>", "Dos"])
+        hijas = re.findall(r"FROM (\w+) d WHERE", m.group(2))
+        return [dict({"nombre": n}, **{f"dep{j}": DEPENDIENTES.get(h, 0) if i == 0 else 0
+                                      for j, h in enumerate(hijas)}) for i, n in enumerate(nombres)]
     if s.startswith("WITH base AS"):                       # F-05 · realidad aumentada
         if "COUNT(*) AS total FROM calculo" in s:
             return [{"total": 12}]
@@ -119,6 +163,9 @@ def sim_ejecutar(rol, sentencias):
         for frag, exc in FALLAR.items():
             if frag in sql:
                 raise exc
+    for frag, n in FILAS.items():
+        if any(frag in sql for sql, _b in sentencias):
+            return [n] * len(sentencias)
     return [1] * len(sentencias)
 
 
@@ -134,7 +181,7 @@ resultados = []
 def prueba(nombre):
     def deco(fn):
         try:
-            LOG.clear(); FALLAR.clear()
+            LOG.clear(); FALLAR.clear(); FILAS.clear(); DEPENDIENTES.clear()
             fn()
             resultados.append((True, nombre))
         except Exception as exc:          # noqa: BLE001
@@ -753,6 +800,316 @@ def _():
     assert "fecha_inicio = :ini" in sql and str(binds["ini"]) == "2027-01-05"
     h = c.get("/hito", query_string=K).get_data(as_text=True)
     assert 'name="fecha_inicio" value="2027-12-20"' in h or 'name="fecha_inicio" value="2026-12-20"' in h
+
+
+# ------------------------------------------------------------------ F-08 · observatorio territorial y CRUD-08
+def _con_with():
+    return [(x, b) for x, b in LOG if x.lstrip().startswith("WITH hitos_t")]
+
+
+@prueba("F-08: el observatorio lo consultan administrador, institución y ente; el visitante es redirigido")
+def _():
+    c, _t = cliente("visitante")
+    assert c.get("/observatorio", query_string={"estado": "Mérida"}).status_code == 302
+    assert not _con_with(), "el visitante no debe ejecutar el observatorio"
+    for rol in ("administrador", "institucion", "ente"):
+        c, _t = cliente(rol)
+        r = c.get("/observatorio", query_string={"estado": "Mérida"})
+        assert r.status_code == 200, rol
+
+
+@prueba("F-08: sin estado no consulta nada y pide elegirlo")
+def _():
+    c, _t = cliente("ente")
+    h = c.get("/observatorio").get_data(as_text=True)
+    assert "Elija un estado para ver el observatorio" in h and not _con_with()
+
+
+@prueba("F-08: M-08 muestra cuatro indicadores y tres tablas con los datos de RC-08")
+def _():
+    c, _t = cliente("ente")
+    h = c.get("/observatorio", query_string={"estado": "Mérida", "municipio": "Libertador"}).get_data(as_text=True)
+    for rotulo in ("Hitos registrados", "Rutas con origen en el territorio", "Incidencias activas",
+                   "Rutas afectadas por incidencias en sus hitos, vías o tramos"):
+        assert rotulo in h, rotulo
+    assert h.count('<div class="indicador') == 4
+    for titulo in ("Hitos por categoría y estado operativo", "Brechas de oferta", "Incidencias activas por severidad"):
+        assert titulo in h, titulo
+    assert "Clausurado temporalmente" in h and "Cerrado permanentemente" in h and "En restauración" in h
+    assert "Sin hitos ni rutas" in h and "Sin rutas" in h, "brechas rotuladas (sin el relleno de Oracle)"
+    # por incidencia: elemento afectado, severidad, institución custodia (solo hitos) y rutas afectadas
+    assert "Institución X" in h and "No aplica (no es un hito)" in h and "Sin custodia registrada" in h
+    assert "Ninguna ruta lo usa" in h and "Casco Histórico (Libertador)" in h
+    assert h.index(">crítica<") < h.index(">media<") < h.index(">baja<"), "orden por severidad"
+    assert "Detalle de hitos e institución responsable" in h
+    assert "Territorio: <strong>Mérida › Libertador</strong>" in h
+
+
+@prueba("F-08: el texto de la base se escapa en el HTML (nada de etiquetas inyectadas)")
+def _():
+    c, _t = cliente("institucion")
+    h = c.get("/observatorio", query_string={"estado": "Mérida"}).get_data(as_text=True)
+    for crudo in ("<b>Oeste</b>", "<i>", "<u>Bolívar</u>"):
+        assert crudo not in h, crudo
+    assert "&lt;b&gt;Oeste&lt;/b&gt;" in h
+
+
+@prueba("F-08: variables enlazadas solo las que usa cada consulta; el texto del usuario no entra al SQL")
+def _():
+    c, _t = cliente("ente")
+    ataque = "x'; DROP TABLE hito;--"
+    c.get("/observatorio", query_string={"estado": "Mérida", "municipio": "Libertador", "parroquia": "Milla",
+                                         "categoria": "Plaza"})
+    consultas_f08 = _con_with()
+    assert len(consultas_f08) == 5, "cinco consultas: indicadores, categorías, brechas, incidencias y hitos"
+    for sql, binds in consultas_f08:
+        usadas = set(re.findall(r":([a-z_]+)", sql))
+        assert set(binds) == usadas, (set(binds) ^ usadas)
+    LOG.clear()
+    c.get("/observatorio", query_string={"estado": ataque, "municipio": ataque, "categoria": ataque})
+    assert not _con_with(), "un estado inexistente no consulta"
+    c.get("/observatorio", query_string={"estado": "Mérida", "categoria": ataque})
+    for sql in sqls():
+        assert "DROP" not in sql and ataque not in sql
+
+
+@prueba("F-08: una parroquia sin municipio, o un municipio ajeno al estado, se descarta con aviso")
+def _():
+    c, _t = cliente("ente")
+    h = c.get("/observatorio", query_string={"estado": "Mérida", "parroquia": "Milla"}).get_data(as_text=True)
+    sql, binds = _con_with()[0]
+    assert binds["municipio"] is None and binds["parroquia"] is None
+    h = c.get("/observatorio", query_string={"estado": "Mérida", "municipio": "Inventado"}).get_data(as_text=True)
+    assert "no pertenece a ese estado" in h
+    h = c.get("/observatorio", query_string={"estado": "Mérida", "municipio": "Libertador",
+                                             "parroquia": "Inventada"}).get_data(as_text=True)
+    assert "no pertenece a ese municipio" in h
+
+
+@prueba("F-08: solo el administrador ve las acciones de gestión del territorio y de las categorías")
+def _():
+    c, _t = cliente("administrador")
+    h = c.get("/observatorio", query_string={"estado": "Mérida"}).get_data(as_text=True)
+    assert "Gestionar territorio" in h and "Gestionar categorías" in h
+    for rol in ("institucion", "ente"):
+        c, _t = cliente(rol)
+        h = c.get("/observatorio", query_string={"estado": "Mérida"}).get_data(as_text=True)
+        assert "Gestionar territorio" not in h and "Gestionar categorías" not in h, rol
+        assert c.get("/observatorio/territorio").status_code == 302
+        assert c.get("/observatorio/categorias").status_code == 302
+
+
+@prueba("CRUD-08: el administrador ve estados, municipios y parroquias; sin dependientes puede renombrar y eliminar")
+def _():
+    c, _t = cliente("administrador")
+    DEPENDIENTES["municipio"] = 3                       # el primer estado tiene municipios
+    h = c.get("/observatorio/territorio", query_string={"estado": "Distrito Capital", "municipio": "Libertador"}
+              ).get_data(as_text=True)
+    assert "Estados" in h and "Municipios de Distrito Capital" in h and "Parroquias de Libertador" in h
+    assert "3 municipios" in h and "No se puede eliminar ni renombrar" in h, "con dependientes no hay botones"
+    assert "Sin dependientes" in h and "/observatorio/catalogo/eliminar" in h and "/observatorio/catalogo/renombrar" in h
+    assert "&lt;b&gt;" in h and "<b>" not in h, "nombres escapados"
+    h2 = c.get("/observatorio/territorio", query_string={"estado": "Inexistente"}).get_data(as_text=True)
+    assert "El estado indicado no existe" in h2 and "Municipios de" not in h2
+
+
+@prueba("CRUD-08: solo el administrador modifica catálogos (los demás roles son redirigidos, sin escribir)")
+def _():
+    for rol in ("visitante", "institucion", "ente"):
+        c, t = cliente(rol)
+        for accion in ("crear", "renombrar", "eliminar"):
+            r = c.post(f"/observatorio/catalogo/{accion}", data=dict(csrf=t, nivel="categoria", nombre="X",
+                                                                      nuevo="Y", actual="X"))
+            assert r.status_code == 302, (rol, accion)
+        assert not [x for x, _b in LOG if x.startswith(("INSERT", "UPDATE", "DELETE"))], rol
+
+
+@prueba("CRUD-08: crear exige CSRF; nivel o acción desconocidos se rechazan")
+def _():
+    c, t = cliente("administrador")
+    assert c.post("/observatorio/catalogo/crear", data=dict(nivel="categoria", nombre="X")).status_code == 400
+    assert c.post("/observatorio/catalogo/crear", data=dict(csrf=t, nivel="hito; DROP", nombre="X")).status_code == 400
+    assert c.post("/observatorio/catalogo/inventada", data=dict(csrf=t, nivel="categoria")).status_code == 404
+    assert not [x for x, _b in LOG if x.startswith(("INSERT", "UPDATE", "DELETE"))]
+
+
+@prueba("CRUD-08: crear categoría y territorio (INSERT con binds; duplicado se detecta sin distinguir tildes ni mayúsculas)")
+def _():
+    c, t = cliente("administrador")
+    r = c.post("/observatorio/catalogo/crear", data=dict(csrf=t, nivel="categoria", nombre="  Fortín   colonial ",
+                                                          next="/observatorio/categorias"), follow_redirects=True)
+    h = r.get_data(as_text=True)
+    assert "Se creó la categoría «Fortín colonial»" in h
+    sql, binds = buscar("INSERT INTO categoria")
+    assert binds["nuevo"] == "Fortín colonial" and binds["norm"] == "FORTIN COLONIAL"
+    assert "NOT EXISTS" in sql and "Fortín" not in sql
+    c.post("/observatorio/catalogo/crear", data=dict(csrf=t, nivel="municipio", nombre="Sucre", p0="Mérida"))
+    sql, binds = buscar("INSERT INTO municipio")
+    assert binds["c0"] == "Mérida" and binds["nuevo"] == "Sucre" and "t.nombre_estado = :c0" in sql
+    c.post("/observatorio/catalogo/crear", data=dict(csrf=t, nivel="parroquia", nombre="San José", p0="Mérida", p1="Sucre"))
+    sql, binds = buscar("INSERT INTO parroquia")
+    assert (binds["c0"], binds["c1"], binds["norm"]) == ("Mérida", "Sucre", "SAN JOSE")
+    FILAS["INSERT INTO estado"] = 0                      # la base informa que ya existía uno equivalente
+    h = c.post("/observatorio/catalogo/crear", data=dict(csrf=t, nivel="estado", nombre="MÉRIDA"),
+               follow_redirects=True).get_data(as_text=True)
+    assert "Ya existe el estado con un nombre equivalente" in h
+
+
+@prueba("CRUD-08: nombres vacíos, con separadores, con caracteres de control o demasiado largos se rechazan sin escribir")
+def _():
+    c, t = cliente("administrador")
+    casos = {"": "Indique", "   ": "Indique", "Plaza|Museo": "no puede contener", "a~~b": "no puede contener",
+             "<script>": "no puede contener", "x\x07y": "no puede contener",
+             "Ñ" * 31: "demasiado largo"}                # 31 letras con tilde ocupan 62 bytes > 60
+    for nombre, esperado in casos.items():
+        LOG.clear()
+        h = c.post("/observatorio/catalogo/crear", data=dict(csrf=t, nivel="categoria", nombre=nombre),
+                   follow_redirects=True).get_data(as_text=True)
+        assert esperado in h, (nombre, esperado)
+        assert not [x for x, _b in LOG if x.startswith("INSERT")], nombre
+    LOG.clear()
+    c.post("/observatorio/catalogo/crear", data=dict(csrf=t, nivel="parroquia", nombre="X", p0="Mérida"))   # falta p1
+    assert not [x for x, _b in LOG if x.startswith("INSERT")], "falta el municipio superior"
+
+
+@prueba("CRUD-08: renombrar solo sin dependientes; con dependientes no escribe y explica por qué")
+def _():
+    c, t = cliente("administrador")
+    datos = dict(csrf=t, nivel="categoria", actual="Museo", nuevo="Museo de arte")
+    h = c.post("/observatorio/catalogo/renombrar", data=datos, follow_redirects=True).get_data(as_text=True)
+    assert "Se cambió el nombre de la categoría «Museo» a «Museo de arte»" in h
+    sql, binds = buscar("UPDATE categoria")
+    assert binds["c0"] == "Museo" and binds["nuevo"] == "Museo de arte" and binds["actual"] == "Museo"
+    assert binds["norm"] == "MUSEO DE ARTE"
+    LOG.clear()
+    DEPENDIENTES["clasifica"] = 4
+    h = c.post("/observatorio/catalogo/renombrar", data=datos, follow_redirects=True).get_data(as_text=True)
+    assert "tiene 4 hitos clasificados con ella" in h
+    assert not [x for x, _b in LOG if x.startswith("UPDATE")], "con dependientes no se actualiza"
+    DEPENDIENTES.clear(); FILAS["UPDATE categoria"] = 0
+    h = c.post("/observatorio/catalogo/renombrar", data=datos, follow_redirects=True).get_data(as_text=True)
+    assert "ya no existe o ya hay otro con un nombre equivalente" in h
+
+
+@prueba("CRUD-08: eliminar solo sin dependientes (la base lo vuelve a exigir con la clave foránea)")
+def _():
+    c, t = cliente("administrador")
+    datos = dict(csrf=t, nivel="parroquia", p0="Mérida", p1="Libertador", actual="Milla")
+    h = c.post("/observatorio/catalogo/eliminar", data=datos, follow_redirects=True).get_data(as_text=True)
+    assert "Se eliminó la parroquia «Milla»" in h
+    sql, binds = buscar("DELETE FROM parroquia")
+    assert (binds["c0"], binds["c1"], binds["c2"]) == ("Mérida", "Libertador", "Milla")
+    LOG.clear()
+    DEPENDIENTES["hito"] = 2
+    h = c.post("/observatorio/catalogo/eliminar", data=datos, follow_redirects=True).get_data(as_text=True)
+    assert "No se puede eliminar: el registro tiene 2 hitos" in h
+    assert not [x for x, _b in LOG if x.startswith("DELETE")]
+    # aunque otro usuario creara un dependiente entre la consulta y el borrado, Oracle lo impide (ORA-02292)
+    DEPENDIENTES.clear()
+    FALLAR["DELETE FROM parroquia"] = error_oracle(
+        2292, "ORA-02292: integrity constraint (RUTAS.FK_HITO_PARROQUIA) violated - child record found")
+    h = c.post("/observatorio/catalogo/eliminar", data=datos, follow_redirects=True).get_data(as_text=True)
+    assert "tiene hitos registrados" in h and "traza" not in h.lower()
+
+
+@prueba("CRUD-08: mensajes de las claves foráneas al borrar (desde el punto de vista del registro que se borra)")
+def _():
+    esperado = {"FK_MUNICIPIO_ESTADO": "tiene municipios", "FK_PARROQUIA_MUNICIPIO": "tiene parroquias",
+                "FK_HITO_PARROQUIA": "tiene hitos", "FK_RUTA_MUNICIPIO": "hay rutas con origen",
+                "FK_VIA_MUNICIPIO": "tiene vías", "FK_CLASIFICA_CATEGORIA": "hitos clasificados",
+                "FK_TEMATIZA_CATEGORIA": "rutas que la usan"}
+    for restriccion, frase in esperado.items():
+        texto, tipo = errores.mensaje_amigable(error_oracle(
+            2292, f"ORA-02292: integrity constraint (RUTAS.{restriccion}) violated - child record found"))
+        assert frase in texto and tipo == "regla", restriccion
+    # el mismo nombre al INSERTAR (ORA-02291) mantiene su mensaje de «no existe»
+    texto, _tipo = errores.mensaje_amigable(error_oracle(
+        2291, "ORA-02291: integrity constraint (RUTAS.FK_PARROQUIA_MUNICIPIO) violated - parent key not found"))
+    assert "municipio indicado no existe" in texto
+    texto, _tipo = errores.mensaje_amigable(error_oracle(
+        2291, "ORA-02291: integrity constraint (RUTAS.FK_HITO_PARROQUIA) violated - parent key not found"))
+    assert "no forman un territorio válido" in texto
+    texto, _tipo = errores.mensaje_amigable(error_oracle(12899, "ORA-12899: value too large for column"))
+    assert "demasiado largo" in texto
+    texto, _tipo = errores.mensaje_amigable(error_oracle(1, "ORA-00001: unique constraint (RUTAS.PK_ESTADO) violated"))
+    assert "Ya existe un estado" in texto
+
+
+@prueba("CRUD-08: la redirección tras una acción solo acepta rutas internas")
+def _():
+    c, t = cliente("administrador")
+    r = c.post("/observatorio/catalogo/crear", data=dict(csrf=t, nivel="categoria", nombre="X", next="//evil.com"))
+    assert r.status_code == 302 and "evil.com" not in r.headers["Location"]
+    r = c.post("/observatorio/catalogo/crear", data=dict(csrf=t, nivel="categoria", nombre="X",
+                                                          next="/observatorio/categorias"))
+    assert r.headers["Location"].endswith("/observatorio/categorias")
+
+
+@prueba("CRUD-08: el SQL de gestión sale de listas fijas (ningún texto del usuario forma parte de la sentencia)")
+def _():
+    c, t = cliente("administrador")
+    raro = "Zulia'); DROP TABLE estado;--"
+    c.get("/observatorio/territorio", query_string={"estado": raro, "municipio": raro})
+    c.post("/observatorio/catalogo/crear", data=dict(csrf=t, nivel="estado", nombre=raro))
+    c.post("/observatorio/catalogo/renombrar", data=dict(csrf=t, nivel="estado", actual=raro, nuevo="Otro"))
+    c.post("/observatorio/catalogo/eliminar", data=dict(csrf=t, nivel="estado", actual=raro))
+    assert any(x.startswith("DELETE") for x in sqls()), "debe haber ejecutado el borrado"
+    for sql in sqls():
+        assert "DROP" not in sql and "Zulia" not in sql, sql[:80]
+
+
+@prueba("CRUD-08: redacción correcta: «del estado» y singular con un solo dependiente")
+def _():
+    c, t = cliente("administrador")
+    h = c.post("/observatorio/catalogo/renombrar", data=dict(csrf=t, nivel="estado", actual="X", nuevo="Y"),
+               follow_redirects=True).get_data(as_text=True)
+    assert "Se cambió el nombre del estado «X» a «Y»" in h and "de el estado" not in h
+    assert consultas._etiqueta_dep("rutas que la usan como temática", 1) == "ruta que la usa como temática"
+    assert consultas._etiqueta_dep("rutas que la usan como temática", 2) == "rutas que la usan como temática"
+    assert consultas._etiqueta_dep("hitos clasificados con ella", 1) == "hito clasificado con ella"
+    assert consultas._etiqueta_dep("vías", 0) == "vías"
+
+
+@prueba("F-08: el administrador es un actor más: cuenta app_administrador y acceso a la auditoría")
+def _():
+    import config
+    assert config.CUENTAS["administrador"] == "app_administrador"
+    assert config.ETIQUETAS_ROL["administrador"] == "Administrador de la plataforma"
+    c, _t = cliente("administrador")
+    assert c.get("/auditoria").status_code == 200
+    h = c.get("/hitos").get_data(as_text=True)
+    assert "Administrador de la plataforma" in h and ">Observatorio<" in h
+    assert "Registrar hito" not in h, "el administrador no gestiona hitos"
+    assert c.get("/ra/nuevo").status_code == 302, "ni anclajes de RA"
+    c2, _t2 = cliente("visitante")
+    assert ">Observatorio<" not in c2.get("/hitos").get_data(as_text=True)
+
+
+@prueba("F-08: sintaxis Oracle de todas las sentencias del observatorio y de la gestión (sqlglot)")
+def _():
+    try:
+        import sqlglot
+    except ImportError:
+        resultados.append((True, "  (omitida: sqlglot no instalado)"))
+        return
+    c, t = cliente("administrador")
+    for filtros in ({"estado": "Mérida"}, {"estado": "Mérida", "municipio": "Libertador"},
+                    {"estado": "Mérida", "municipio": "Libertador", "parroquia": "Milla", "categoria": "Plaza"}):
+        c.get("/observatorio", query_string=filtros)
+    for nivel, extra in (("estado", {}), ("municipio", {"p0": "Mérida"}), ("parroquia", {"p0": "Mérida", "p1": "Libertador"}),
+                         ("categoria", {})):
+        base = dict(csrf=t, nivel=nivel, **extra)
+        c.post("/observatorio/catalogo/crear", data=dict(base, nombre="Nuevo"))
+        c.post("/observatorio/catalogo/renombrar", data=dict(base, actual="Uno", nuevo="Dos"))
+        c.post("/observatorio/catalogo/eliminar", data=dict(base, actual="Uno"))
+    c.get("/observatorio/territorio", query_string={"estado": "Distrito Capital", "municipio": "Libertador"})
+    c.get("/observatorio/categorias")
+    revisadas = 0
+    for sql in set(sqls()):
+        sqlglot.parse_one(sql, read="oracle")
+        revisadas += 1
+    assert revisadas >= 20, f"solo {revisadas} sentencias revisadas"
+
 
 
 # ------------------------------------------------------------------ sintaxis SQL (sqlglot, si está instalado)

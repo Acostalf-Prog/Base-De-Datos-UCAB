@@ -7,6 +7,7 @@ Quién modifica qué (todo lo hace la cuenta del rol, no la aplicación):
   * Estado operativo, coordenadas, eventos ... UPDATE / INSERT / DELETE directos con los
     privilegios que el script 06 otorgó a ROL_INSTITUCION.
 """
+import re
 import unicodedata
 
 from . import db
@@ -451,3 +452,376 @@ def eliminar_anclaje(rol, k, lat, lon, alt):
         f"DELETE FROM anclaje_de_ra WHERE {_clave_literal('anclaje_de_ra')} "
         "AND latitud = :lat AND longitud = :lon AND altitud_sobre_suelo = :alt",
         dict(_binds_clave(k), lat=lat, lon=lon, alt=alt))])
+
+
+# =====================================================================================
+# F-08 · Observatorio territorial de oferta e infraestructura (RC-08 · M-08 · CRUD-08)
+# =====================================================================================
+#
+# Criterios (todos tomados de la Entrega 1):
+#   * Hitos del territorio ........ los del estado, municipio o parroquia elegidos.
+#   * Rutas con origen en el territorio .. «Una ruta se distingue por su nombre y por el municipio y
+#       estado de origen» (CRUD-03): con estado o municipio se usa esa clave. La ruta no tiene
+#       parroquia propia; con una parroquia se toma como origen la primera parada de la ruta
+#       (Compone.orden mínimo) cuando es un hito de esa parroquia.
+#   * Incidencia activa ........... Incidencia.estado = 'activa' (RR-21 obliga a que no esté vencida,
+#       salvo prórroga vigente).
+#   * Elemento afectado ........... hito, vía o tramo de vía (categoría Elemento_afectable, RR-39).
+#       Un hito del territorio se incluye siempre. Las vías y los tramos se ubican por municipio,
+#       porque Vía no tiene parroquia: se incluyen los del estado o municipio elegidos y, en
+#       cualquier nivel, los que recorren las rutas con origen en el territorio.
+#   * Ruta afectada ............... la que incluye el hito afectado (Compone) o se despliega sobre la
+#       vía afectada, o sobre la vía a la que pertenece el tramo afectado (Se_despliega).
+#   * Brecha de oferta ............ categoría sin rutas en el territorio (con hitos: «Sin rutas»;
+#       sin hitos: «Sin hitos ni rutas»). RC-08 menciona también «sin hitos»: una categoría con rutas
+#       pero sin hitos se rotula «Sin hitos».
+#   * Con la categoría opcional, los hitos, las rutas y las incidencias se limitan a esa categoría.
+
+_PARAMETROS_OBS = ("estado", "municipio", "parroquia", "categoria")
+
+
+def _k_ruta(alias, base):
+    """Une la tabla `alias` con la ruta `base` por su clave de 3 campos."""
+    return (f"{alias}.nombre_estado = {base}.nombre_estado "
+            f"AND {alias}.nombre_municipio = {base}.nombre_municipio "
+            f"AND {alias}.nombre_ruta = {base}.nombre_ruta")
+
+
+def _cte_alcance(con_categoria):
+    """
+    Bloque WITH común a las consultas del observatorio.
+    Parámetros (variables enlazadas): :estado, :municipio, :parroquia, :categoria (los tres últimos pueden ser nulos).
+    con_categoria=False omite el filtro de categoría (lo necesitan las brechas de oferta).
+    """
+    cat_hito = (f"AND (:categoria IS NULL OR EXISTS (SELECT 1 FROM clasifica c WHERE {_clave('c')} "
+                "AND c.nombre_categoria = :categoria))") if con_categoria else ""
+    cat_ruta = ("AND (:categoria IS NULL OR EXISTS (SELECT 1 FROM tematiza t "
+                f"WHERE {_k_ruta('t', 'r')} AND t.nombre_categoria = :categoria))") if con_categoria else ""
+    sin_cat = "AND :categoria IS NULL" if con_categoria else ""
+
+    def en_alcance(a):
+        # vía o tramo: por ubicación (municipio) o porque lo recorre una ruta con origen en el territorio
+        return f"""(
+            (:parroquia IS NULL {sin_cat} AND {a}.nombre_estado = :estado
+             AND (:municipio IS NULL OR {a}.nombre_municipio = :municipio))
+            OR EXISTS (SELECT 1 FROM se_despliega d
+                         JOIN rutas_t rt ON rt.nombre_estado = d.ruta_nombre_estado
+                                        AND rt.nombre_municipio = d.ruta_nombre_municipio
+                                        AND rt.nombre_ruta = d.ruta_nombre_ruta
+                        WHERE d.via_nombre_estado = {a}.nombre_estado
+                          AND d.via_nombre_municipio = {a}.nombre_municipio
+                          AND d.via_nombre_via = {a}.nombre_via))"""
+
+    return f"""WITH hitos_t AS (
+  SELECT h.nombre_estado, h.nombre_municipio, h.nombre_parroquia, h.nombre_hito,
+         h.estado_operativo, h.id_elemento_afectable
+    FROM hito h
+   WHERE h.nombre_estado = :estado
+     AND (:municipio IS NULL OR h.nombre_municipio = :municipio)
+     AND (:parroquia IS NULL OR h.nombre_parroquia = :parroquia)
+     {cat_hito}
+),
+rutas_t AS (
+  SELECT r.nombre_estado, r.nombre_municipio, r.nombre_ruta
+    FROM ruta r
+   WHERE (
+           (:parroquia IS NULL AND r.nombre_estado = :estado
+            AND (:municipio IS NULL OR r.nombre_municipio = :municipio))
+        OR (:parroquia IS NOT NULL AND EXISTS (
+              SELECT 1
+                FROM compone c
+                JOIN hito ho ON ho.id_punto_de_ruta = c.id_punto_de_ruta
+               WHERE {_k_ruta('c', 'r')}
+                 AND c.orden = (SELECT MIN(c2.orden) FROM compone c2 WHERE {_k_ruta('c2', 'r')})
+                 AND ho.nombre_estado = :estado AND ho.nombre_municipio = :municipio
+                 AND ho.nombre_parroquia = :parroquia))
+         )
+     {cat_ruta}
+),
+ruta_elem AS (
+  SELECT c.nombre_estado, c.nombre_municipio, c.nombre_ruta, h.id_elemento_afectable AS id_elem
+    FROM compone c
+    JOIN hito h ON h.id_punto_de_ruta = c.id_punto_de_ruta
+   WHERE h.id_elemento_afectable IS NOT NULL
+  UNION
+  SELECT d.ruta_nombre_estado, d.ruta_nombre_municipio, d.ruta_nombre_ruta, v.id_elemento_afectable
+    FROM se_despliega d
+    JOIN via v ON v.nombre_estado = d.via_nombre_estado AND v.nombre_municipio = d.via_nombre_municipio
+              AND v.nombre_via = d.via_nombre_via
+   WHERE v.id_elemento_afectable IS NOT NULL
+  UNION
+  SELECT d.ruta_nombre_estado, d.ruta_nombre_municipio, d.ruta_nombre_ruta, t.id_elemento_afectable
+    FROM se_despliega d
+    JOIN tramo_de_via t ON t.nombre_estado = d.via_nombre_estado AND t.nombre_municipio = d.via_nombre_municipio
+                       AND t.nombre_via = d.via_nombre_via
+   WHERE t.id_elemento_afectable IS NOT NULL
+),
+elem_t AS (
+  SELECT h.id_elemento_afectable AS id_elem, CAST('hito' AS VARCHAR2(10)) AS tipo, h.nombre_hito AS elemento,
+         h.nombre_estado, h.nombre_municipio, h.nombre_parroquia, h.nombre_hito
+    FROM hitos_t h
+   WHERE h.id_elemento_afectable IS NOT NULL
+  UNION ALL
+  SELECT v.id_elemento_afectable, 'via', v.nombre_via,
+         v.nombre_estado, v.nombre_municipio, CAST(NULL AS VARCHAR2(100)), CAST(NULL AS VARCHAR2(150))
+    FROM via v
+   WHERE v.id_elemento_afectable IS NOT NULL AND {en_alcance('v')}
+  UNION ALL
+  SELECT t.id_elemento_afectable, 'tramo', 'Tramo ' || t.numero_tramo || ' de ' || t.nombre_via,
+         t.nombre_estado, t.nombre_municipio, CAST(NULL AS VARCHAR2(100)), CAST(NULL AS VARCHAR2(150))
+    FROM tramo_de_via t
+   WHERE t.id_elemento_afectable IS NOT NULL AND {en_alcance('t')}
+),
+inc AS (
+  SELECT i.numero_reporte, i.severidad, i.fecha_estimada_resolucion, i.id_elemento_afectable
+    FROM incidencia i
+   WHERE i.estado = 'activa'
+     AND i.id_elemento_afectable IN (SELECT id_elem FROM elem_t)
+)"""
+
+
+# Cuatro indicadores de M-08
+SQL_INDICADORES = _cte_alcance(True) + """
+SELECT (SELECT COUNT(*) FROM hitos_t) AS hitos,
+       (SELECT COUNT(*) FROM rutas_t) AS rutas,
+       (SELECT COUNT(*) FROM inc) AS incidencias,
+       (SELECT COUNT(*) FROM rutas_t rt
+         WHERE EXISTS (SELECT 1
+                         FROM ruta_elem re
+                         JOIN incidencia i ON i.id_elemento_afectable = re.id_elem AND i.estado = 'activa'
+                        WHERE re.nombre_estado = rt.nombre_estado
+                          AND re.nombre_municipio = rt.nombre_municipio
+                          AND re.nombre_ruta = rt.nombre_ruta)) AS rutas_afectadas
+  FROM dual"""
+
+# Tabla 1 de M-08: hitos por categoría y estado operativo
+SQL_POR_CATEGORIA = _cte_alcance(True) + f"""
+SELECT c.nombre_categoria,
+       COUNT(CASE WHEN h.estado_operativo = 'disponible' THEN 1 END) AS disponible,
+       COUNT(CASE WHEN h.estado_operativo = 'en restauración' THEN 1 END) AS en_restauracion,
+       COUNT(CASE WHEN h.estado_operativo = 'clausurado temporalmente' THEN 1 END) AS clausurado,
+       COUNT(CASE WHEN h.estado_operativo = 'cerrado permanentemente' THEN 1 END) AS cerrado,
+       COUNT(*) AS total
+  FROM hitos_t h
+  JOIN clasifica c ON {_clave('c')}
+ WHERE (:categoria IS NULL OR c.nombre_categoria = :categoria)
+ GROUP BY c.nombre_categoria
+ ORDER BY total DESC, c.nombre_categoria"""
+
+# Tabla 2 de M-08: brechas de oferta (no se filtra por categoría el alcance: se compara cada categoría)
+SQL_BRECHAS = _cte_alcance(False) + f"""
+SELECT nombre_categoria, n_hitos, n_rutas,
+       CASE WHEN n_hitos = 0 AND n_rutas = 0 THEN 'Sin hitos ni rutas'
+            WHEN n_rutas = 0 THEN 'Sin rutas'
+            ELSE 'Sin hitos' END AS brecha
+  FROM (SELECT k.nombre_categoria,
+               (SELECT COUNT(*) FROM hitos_t h
+                 WHERE EXISTS (SELECT 1 FROM clasifica c
+                                WHERE {_clave('c')} AND c.nombre_categoria = k.nombre_categoria)) AS n_hitos,
+               (SELECT COUNT(*) FROM rutas_t r
+                 WHERE EXISTS (SELECT 1 FROM tematiza t
+                                WHERE {_k_ruta('t', 'r')} AND t.nombre_categoria = k.nombre_categoria)) AS n_rutas
+          FROM categoria k
+         WHERE (:categoria IS NULL OR k.nombre_categoria = :categoria))
+ WHERE n_hitos = 0 OR n_rutas = 0
+ ORDER BY CASE WHEN n_hitos = 0 AND n_rutas = 0 THEN 0 WHEN n_rutas = 0 THEN 1 ELSE 2 END, nombre_categoria"""
+
+# Tabla 3 de M-08: incidencias activas por severidad
+SQL_INCIDENCIAS = _cte_alcance(True) + """
+SELECT i.numero_reporte, i.severidad, i.fecha_estimada_resolucion,
+       e.tipo, e.elemento, e.nombre_municipio, e.nombre_parroquia,
+       (SELECT LISTAGG(n.denominacion_oficial, '; ') WITHIN GROUP (ORDER BY n.denominacion_oficial)
+          FROM custodia u
+          JOIN institucion n ON n.rif_institucion = u.rif_institucion
+         WHERE e.tipo = 'hito'
+           AND u.nombre_estado = e.nombre_estado AND u.nombre_municipio = e.nombre_municipio
+           AND u.nombre_parroquia = e.nombre_parroquia AND u.nombre_hito = e.nombre_hito) AS custodia,
+       (SELECT COUNT(*) FROM ruta_elem re WHERE re.id_elem = i.id_elemento_afectable) AS n_rutas,
+       (SELECT LISTAGG(re.nombre_ruta || ' (' || re.nombre_municipio || ')', '; ')
+                 WITHIN GROUP (ORDER BY re.nombre_ruta)
+          FROM ruta_elem re WHERE re.id_elem = i.id_elemento_afectable) AS rutas
+  FROM inc i
+  JOIN elem_t e ON e.id_elem = i.id_elemento_afectable
+ ORDER BY CASE i.severidad WHEN 'baja' THEN 3 WHEN 'media' THEN 2 ELSE 1 END,
+          i.fecha_estimada_resolucion, i.numero_reporte"""
+
+# Detalle de RC-08: territorio e institución responsable de cada hito
+SQL_HITOS_TERRITORIO = _cte_alcance(True) + f"""
+SELECT h.nombre_estado, h.nombre_municipio, h.nombre_parroquia, h.nombre_hito, h.estado_operativo,
+       (SELECT LISTAGG(n.denominacion_oficial, '; ') WITHIN GROUP (ORDER BY n.denominacion_oficial)
+          FROM custodia u
+          JOIN institucion n ON n.rif_institucion = u.rif_institucion
+         WHERE {_clave('u')}) AS instituciones
+  FROM hitos_t h
+ ORDER BY h.nombre_municipio, h.nombre_parroquia, h.nombre_hito
+ FETCH FIRST 500 ROWS ONLY"""
+
+CONSULTAS_OBSERVATORIO = {
+    "indicadores": SQL_INDICADORES, "por_categoria": SQL_POR_CATEGORIA, "brechas": SQL_BRECHAS,
+    "incidencias": SQL_INCIDENCIAS, "hitos": SQL_HITOS_TERRITORIO,
+}
+
+
+def _binds_observatorio(sql, f):
+    """Solo las variables que el SQL usa (python-oracledb rechaza las sobrantes). Vacío = nulo."""
+    usadas = set(re.findall(r":([a-z_]+)", sql))
+    return {k: (f.get(k) or None) for k in usadas}
+
+
+def observatorio(rol, f):
+    """
+    Resultado completo del observatorio para el territorio `f` (claves estado, municipio, parroquia,
+    categoria; estado es obligatorio). Devuelve un diccionario listo para la plantilla.
+    """
+    def correr(nombre, una=False):
+        sql = CONSULTAS_OBSERVATORIO[nombre]
+        binds = _binds_observatorio(sql, f)
+        return db.consultar_una(rol, sql, binds) if una else db.consultar(rol, sql, binds)
+
+    incidencias = correr("incidencias")
+    for i in incidencias:
+        i["tipo"] = (i["tipo"] or "").rstrip()
+    brechas = correr("brechas")
+    for b in brechas:
+        b["brecha"] = (b["brecha"] or "").rstrip()      # Oracle puede rellenar con espacios los literales CHAR
+    por_severidad = {s: 0 for s in SEVERIDADES}
+    for i in incidencias:
+        por_severidad[i["severidad"]] = por_severidad.get(i["severidad"], 0) + 1
+    return {
+        "indicadores": correr("indicadores", una=True),
+        "por_categoria": correr("por_categoria"),
+        "brechas": brechas,
+        "incidencias": incidencias,
+        "por_severidad": por_severidad,
+        "hitos": correr("hitos"),
+    }
+
+
+# ---------------------------------------------------------------- CRUD-08 · territorio y categorías
+
+SEVERIDADES = ("crítica", "media", "baja")
+
+# Catálogos que gestiona el administrador. Los nombres de tablas y columnas salen de ESTE diccionario
+# (nunca del usuario): `nivel` se valida contra sus claves antes de armar cualquier SQL.
+CATALOGO = {
+    "estado":    dict(tabla="estado",    cols=("nombre_estado",),                                         largos=(60,)),
+    "municipio": dict(tabla="municipio", cols=("nombre_estado", "nombre_municipio"),                      largos=(60, 100)),
+    "parroquia": dict(tabla="parroquia", cols=("nombre_estado", "nombre_municipio", "nombre_parroquia"),  largos=(60, 100, 100)),
+    "categoria": dict(tabla="categoria", cols=("nombre_categoria",),                                      largos=(60,)),
+}
+
+# Quién depende de cada registro: (descripción, tabla hija, columnas de la hija que apuntan a la clave del padre)
+_DEPENDIENTES = {
+    "estado":    [("municipios", "municipio", ("nombre_estado",))],
+    "municipio": [("parroquias", "parroquia", ("nombre_estado", "nombre_municipio")),
+                  ("rutas con origen en el municipio", "ruta", ("nombre_estado", "nombre_municipio")),
+                  ("vías", "via", ("nombre_estado", "nombre_municipio"))],
+    "parroquia": [("hitos", "hito", ("nombre_estado", "nombre_municipio", "nombre_parroquia"))],
+    "categoria": [("hitos clasificados con ella", "clasifica", ("nombre_categoria",)),
+                  ("rutas que la usan como temática", "tematiza", ("nombre_categoria",))],
+}
+
+
+# Forma singular de cada descripción de dependientes, para escribir «1 ruta» y no «1 rutas»
+_SINGULAR = {
+    "municipios": "municipio", "parroquias": "parroquia", "vías": "vía", "hitos": "hito",
+    "rutas con origen en el municipio": "ruta con origen en el municipio",
+    "hitos clasificados con ella": "hito clasificado con ella",
+    "rutas que la usan como temática": "ruta que la usa como temática",
+}
+
+
+def _etiqueta_dep(etiqueta, n):
+    return _SINGULAR.get(etiqueta, etiqueta) if n == 1 else etiqueta
+
+
+def listar_catalogo(rol, nivel, padres=()):
+    """
+    Registros de un nivel con la cantidad de dependientes de cada uno.
+    `padres` son los valores de las columnas anteriores (p. ej. (estado,) para listar municipios).
+    """
+    spec = CATALOGO[nivel]
+    cols = spec["cols"]
+    if len(padres) != len(cols) - 1:
+        raise ValueError("Falta indicar el registro superior.")
+    subs = []
+    for j, (_, tabla, cols_hija) in enumerate(_DEPENDIENTES[nivel]):
+        cond = " AND ".join(f"d.{ch} = x.{cp}" for ch, cp in zip(cols_hija, cols))
+        subs.append(f"(SELECT COUNT(*) FROM {tabla} d WHERE {cond}) AS dep{j}")
+    filtro = " AND ".join(f"x.{c} = :c{i}" for i, c in enumerate(cols[:-1]))
+    sql = (f"SELECT x.{cols[-1]} AS nombre, {', '.join(subs)} FROM {spec['tabla']} x"
+           + (f" WHERE {filtro}" if filtro else "") + f" ORDER BY x.{cols[-1]}")
+    filas = db.consultar(rol, sql, {f"c{i}": v for i, v in enumerate(padres)})
+    for f in filas:
+        f["dependientes"] = [(_etiqueta_dep(etiqueta, f[f"dep{j}"]), f[f"dep{j}"])
+                             for j, (etiqueta, _t, _c) in enumerate(_DEPENDIENTES[nivel])]
+        f["total_dep"] = sum(n for _e, n in f["dependientes"])
+    return filas
+
+
+def dependientes(rol, nivel, clave):
+    """Lista (descripción, cantidad) de lo que depende del registro `clave` (tupla completa)."""
+    resultado = []
+    for etiqueta, tabla, cols_hija in _DEPENDIENTES[nivel]:
+        cond = " AND ".join(f"d.{c} = :c{i}" for i, c in enumerate(cols_hija))
+        n = db.consultar_una(rol, f"SELECT COUNT(*) AS n FROM {tabla} d WHERE {cond}",
+                             {f"c{i}": v for i, v in enumerate(clave)})["n"]
+        resultado.append((_etiqueta_dep(etiqueta, n), n))
+    return resultado
+
+
+def _texto_dependientes(deps):
+    return ", ".join(f"{n} {etiqueta}" for etiqueta, n in deps if n)
+
+
+def crear_catalogo(rol, nivel, padres, nombre):
+    """
+    Alta de un estado, municipio, parroquia o categoría. La comprobación de duplicados ignora
+    mayúsculas y tildes (así «Sucre» y «SUCRE» no conviven) y se hace en la misma sentencia.
+    Devuelve las filas insertadas (0 = ya existía un nombre equivalente).
+    """
+    spec = CATALOGO[nivel]
+    cols = spec["cols"]
+    valores = ", ".join([f":c{i}" for i in range(len(padres))] + [":nuevo"])
+    donde = " AND ".join([f"t.{c} = :c{i}" for i, c in enumerate(cols[:-1])]
+                         + [f"{_sin_tildes_sql('t.' + cols[-1])} = :norm"])
+    sql = (f"INSERT INTO {spec['tabla']} ({', '.join(cols)}) SELECT {valores} FROM dual "
+           f"WHERE NOT EXISTS (SELECT 1 FROM {spec['tabla']} t WHERE {donde})")
+    binds = {f"c{i}": v for i, v in enumerate(padres)}
+    binds.update(nuevo=nombre, norm=_normalizar(nombre))
+    return db.ejecutar(rol, [(sql, binds)])[0]
+
+
+def renombrar_catalogo(rol, nivel, clave, nuevo):
+    """
+    Cambia el nombre de un registro. Los nombres son parte de la clave primaria de la que cuelgan
+    otros registros (y Oracle no actualiza claves en cascada), por eso solo se permite cuando nada
+    depende de él. Devuelve las filas modificadas (0 = el registro ya no existe o el nombre choca).
+    """
+    pendientes = _texto_dependientes(dependientes(rol, nivel, clave))
+    if pendientes:
+        raise ValueError(f"No se puede cambiar el nombre: el registro tiene {pendientes}. "
+                         "Cree uno nuevo y reasigne primero lo que depende de él.")
+    spec = CATALOGO[nivel]
+    cols = spec["cols"]
+    ultima = cols[-1]
+    llaves = " AND ".join(f"x.{c} = :c{i}" for i, c in enumerate(cols))
+    padres_iguales = [f"t.{c} = :c{i}" for i, c in enumerate(cols[:-1])]
+    choque = " AND ".join(padres_iguales + [f"{_sin_tildes_sql('t.' + ultima)} = :norm",
+                                            f"t.{ultima} <> :actual"])
+    sql = (f"UPDATE {spec['tabla']} x SET {ultima} = :nuevo WHERE {llaves} "
+           f"AND NOT EXISTS (SELECT 1 FROM {spec['tabla']} t WHERE {choque})")
+    binds = {f"c{i}": v for i, v in enumerate(clave)}
+    binds.update(nuevo=nuevo, norm=_normalizar(nuevo), actual=clave[-1])
+    return db.ejecutar(rol, [(sql, binds)])[0]
+
+
+def eliminar_catalogo(rol, nivel, clave):
+    """Baja de un registro; solo procede si no tiene dependientes (la clave foránea lo vuelve a exigir)."""
+    pendientes = _texto_dependientes(dependientes(rol, nivel, clave))
+    if pendientes:
+        raise ValueError(f"No se puede eliminar: el registro tiene {pendientes}.")
+    spec = CATALOGO[nivel]
+    llaves = " AND ".join(f"x.{c} = :c{i}" for i, c in enumerate(spec["cols"]))
+    return db.ejecutar(rol, [(f"DELETE FROM {spec['tabla']} x WHERE {llaves}",
+                              {f"c{i}": v for i, v in enumerate(clave)})])[0]

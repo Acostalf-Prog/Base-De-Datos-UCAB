@@ -1,4 +1,4 @@
-# Módulo web del Bloque 1 · F-01 «Ficha integral de hitos» y F-05 «Consulta de realidad aumentada»
+# Módulo web del Bloque 1 · F-01 «Ficha integral de hitos», F-05 «Consulta de realidad aumentada» y F-08 «Observatorio territorial»
 Autoría: Manuel Enrique De Ponte · RutasVenezuela · Sistemas de Bases de Datos (INFO-02012), UCAB.
 
 ## Qué incluye
@@ -12,6 +12,9 @@ Autoría: Manuel Enrique De Ponte · RutasVenezuela · Sistemas de Bases de Dato
 | **F-05 · M-05** Visor de realidad aumentada (RC-05): parámetros latitud, longitud y elevación; tabla de hitos cercanos (distancia, recurso 3D, escala, radio), tabla de orientación (altitud, azimut, inclinación, rotación), vista de cámara y acceso a la ficha del hito | `/ra/cercanos?lat=&lon=&elev=` | todos |
 | F-05 en JSON para el visor del teléfono (hasta 200 resultados, por cercanía) | `/ra/cercanos.json?lat=&lon=&elev=` | todos |
 | **CRUD-05** Nuevo, editar y eliminar anclaje | `/ra/nuevo`, `/ra/editar`, `/ra/eliminar` (también desde la ficha del hito) | institución |
+| **F-08 · M-08** Observatorio territorial (RC-08): parámetros estado, municipio, parroquia y categoría opcional; cuatro indicadores y tres tablas (hitos por categoría y estado operativo, brechas de oferta, incidencias activas por severidad) y, desplegable, el detalle de hitos con su institución responsable | `/observatorio?estado=&municipio=&parroquia=&categoria=` | administrador, institución y ente |
+| **CRUD-08** Estados, municipios y parroquias: crear, ver, cambiar nombre y eliminar | `/observatorio/territorio` | administrador |
+| **CRUD-08** Categorías: crear, ver, cambiar nombre y eliminar | `/observatorio/categorias` | administrador |
 
 ### Cálculo de distancias (F-05)
 Solo valores decimales primitivos y funciones numéricas estándar (`SIN`, `COS`, `ASIN`, `SQRT`, `POWER`); sin extensiones espaciales, como exige el enunciado.
@@ -21,8 +24,21 @@ Solo valores decimales primitivos y funciones numéricas estándar (`SIN`, `COS`
 * Claves según la Entrega 1: el anclaje se identifica por su hito y su posición (latitud, longitud, altitud sobre el suelo), por lo que un hito puede tener varios; el evento, por su hito, nombre y fecha de inicio.
 * No requiere privilegios nuevos: usa los de `HITO` y `ANCLAJE_DE_RA` ya otorgados en el script 06 (la gestión, solo a `ROL_INSTITUCION`).
 
+### Criterios del observatorio (F-08)
+Tomados de la Entrega 1 (RC-08, M-08, CRUD-03 y RR-21):
+* **Rutas con origen en el territorio.** «Una ruta se distingue por su nombre y por el municipio y estado de origen» (CRUD-03): con un estado o un municipio se usa esa clave. La ruta no tiene parroquia propia; con una parroquia se toma como origen la **primera parada** de la ruta (`COMPONE.orden` mínimo) cuando es un hito de esa parroquia.
+* **Incidencia activa.** `INCIDENCIA.estado = 'activa'` (RR-21 exige que no esté vencida salvo prórroga vigente).
+* **Elemento afectado.** Hito, vía o tramo de vía (`ELEMENTO_AFECTABLE`). Un hito del territorio se incluye siempre. La vía no tiene parroquia: sus vías y tramos se ubican por municipio (con estado o municipio) y, en cualquier nivel, se incluyen los que recorren las rutas con origen en el territorio.
+* **Rutas afectadas.** Las que incluyen el hito afectado (`COMPONE`) o se despliegan sobre la vía afectada, o sobre la vía del tramo afectado (`SE_DESPLIEGA`). En el indicador, solo las de origen en el territorio; en la tabla de incidencias, todas las que ese elemento afecta.
+* **Institución custodia.** Solo cuando el elemento afectado es un hito (`CUSTODIA` + `INSTITUCION`).
+* **Brechas de oferta.** Categoría sin rutas del territorio («Sin rutas»), o sin hitos ni rutas («Sin hitos ni rutas»). RC-08 menciona también «sin hitos»: una categoría con rutas pero sin hitos se rotula «Sin hitos».
+* **Categoría opcional.** Limita los hitos, las rutas y las incidencias a esa categoría; la tabla de brechas compara esa categoría con el territorio completo.
+
+### CRUD-08: por qué solo se cambia el nombre de lo que no tiene dependientes
+Los nombres son parte de la clave primaria de la que cuelgan los demás registros (hitos, rutas, vías) y Oracle no actualiza claves en cascada. Por eso «eliminar solo si no tiene dependientes» (Entrega 1) se aplica también al cambio de nombre. La aplicación lo comprueba antes y explica cuántos dependientes hay; la clave foránea de Oracle lo vuelve a exigir (ORA-02292). Las altas ignoran mayúsculas y tildes para evitar duplicados («Sucre» y «SUCRE»), y no admiten los caracteres `| ~ < > " \`, que otros módulos usan como separadores.
+
 ## Requisitos
-1. Contenedor `oracle-rutas` encendido, con los scripts 01, 04, 05 y 06 ejecutados.
+1. Contenedor `oracle-rutas` encendido, con los scripts 01, 04, 05 y 06 ejecutados (el 06 crea también la cuenta `APP_ADMINISTRADOR` de F-08).
 2. Python 3.11 o superior.
 
 ## Ejecución (Windows PowerShell)
@@ -39,7 +55,7 @@ Abrir http://127.0.0.1:5000. Para detener el servidor: Ctrl + C.
 `RUTAS_DSN` (por defecto `localhost:1521/FREEPDB1`), `RUTAS_ESQUEMA` (`rutas`), `RUTAS_CLAVE_APP` (`Rutas_App_2026`), `RUTAS_SECRET_KEY`.
 
 ## Diseño y decisiones
-- **Seguridad por capas.** Cada actor entra con su propia cuenta de Oracle (APP_VISITANTE, APP_INSTITUCION, APP_ENTE). La aplicación oculta lo que el rol no puede hacer, pero quien impide la operación es Oracle (script 06). Si la aplicación tuviera un error, la base sigue protegida.
+- **Seguridad por capas.** Cada actor entra con su propia cuenta de Oracle (APP_VISITANTE, APP_INSTITUCION, APP_ENTE y APP_ADMINISTRADOR). La aplicación oculta lo que el rol no puede hacer, pero quien impide la operación es Oracle (script 06). Si la aplicación tuviera un error, la base sigue protegida.
 - **Sin inyección SQL.** Todo valor del usuario va como variable enlazada; las columnas de orden salen de una lista blanca.
 - **Reglas en la base.** RR-01 a RR-07 (CHECK), RR-02 y RR-33 (PKG_HITO y triggers). La aplicación solo traduce el mensaje de Oracle a lenguaje claro.
 - **Advertencia geográfica (solo aplicación).** RR-01 en la base valida el rango mundial de coordenadas. La aplicación además avisa, sin bloquear, cuando un punto cae fuera del rectángulo aproximado de Venezuela (`config.BBOX_VENEZUELA`, a verificar con fuente oficial) y sugiere signo omitido o latitud/longitud invertidas. El rectángulo no es el territorio: es una ayuda contra errores de digitación, no una regla de negocio.
@@ -49,9 +65,11 @@ Abrir http://127.0.0.1:5000. Para detener el servidor: Ctrl + C.
 
 ## Integración con la aplicación base (Alonso)
 1. Registrar el Blueprint: `app.register_blueprint(bloque1.bp)`.
-2. Cuando exista el inicio de sesión real, escribir `session["rol"]` con `visitante`, `institucion` o `ente`. El selector «Actor» de la barra es provisional.
+2. Cuando exista el inicio de sesión real, escribir `session["rol"]` con `visitante`, `institucion`, `ente` o `administrador` (este último, para el administrador de la plataforma de F-08). El selector «Actor» de la barra es provisional.
 3. `config.py` y `bloque1/db.py` asumen que `config` está en la raíz del programa; ajustar la importación si se cambia la estructura.
 4. Dependencia de Pablo: las columnas de `RUTA` (`nombre_ruta`, `duracion_estimada`, `nivel_dificultad`) y de `COMPONE` (`id_punto_de_ruta`, `orden`) tal como figuran en el esquema relacional; y que los roles reciban `SELECT` sobre ellas.
 
 ## Pruebas
-`python tests/prueba_f01.py` (no necesita Oracle): rutas, permisos por rol, CSRF, listas blancas, mensajes de error, firma de `PKG_HITO` y, para F-05, validación de entradas y contraste numérico de la fórmula de distancia.
+`python tests/prueba_f01.py` (no necesita Oracle): rutas, permisos por rol, CSRF, listas blancas, mensajes de error, firma de `PKG_HITO`, validación de entradas y contraste numérico de la fórmula de distancia (F-05), y permisos, validaciones y borrado sin dependientes (F-08).
+`python tests/prueba_f08_sql.py` (no necesita Oracle; requiere `sqlglot`): ejecuta las consultas del observatorio, traducidas a SQLite, sobre un escenario armado a mano y contrasta cada resultado con valores calculados de forma independiente.
+`python tests/generar_09_f08.py`: regenera `db/manuel/09_manuel_f08_observatorio.sql` (datos de demostración y verificación en Oracle) a partir de las mismas consultas de la aplicación.

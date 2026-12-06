@@ -53,3 +53,24 @@ def clave_hito(valores):
     if not all(k):
         raise ValueError("Falta identificar el hito.")
     return k
+
+
+# Caracteres que otros módulos usan como separador (PKG_HITO usa «|» entre categorías y la
+# aplicación usa «~~» en el selector de hitos). Un nombre que los contenga los rompería.
+_PROHIBIDOS_NOMBRE = set("|~<>\"\\")
+
+
+def nombre_catalogo(form, campo, etiqueta, max_bytes):
+    """
+    Nombre de un estado, municipio, parroquia o categoría: sin espacios sobrantes, no vacío,
+    sin caracteres de control ni separadores internos y que quepa en la columna
+    (VARCHAR2 mide bytes: las tildes y la ñ ocupan 2).
+    """
+    valor = " ".join((form.get(campo) or "").split())
+    if not valor:
+        raise ValueError(f"Indique {etiqueta}.")
+    if any(ord(c) < 32 for c in valor) or _PROHIBIDOS_NOMBRE & set(valor):
+        raise ValueError(f"{etiqueta.capitalize()} no puede contener los caracteres | ~ < > \" \\ ni caracteres de control.")
+    if len(valor.encode("utf-8")) > max_bytes:
+        raise ValueError(f"{etiqueta.capitalize()} es demasiado largo (máximo {max_bytes} bytes; las tildes cuentan doble).")
+    return valor

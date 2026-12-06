@@ -11,7 +11,11 @@ Rutas web del módulo F-01 «Ficha integral de hitos» (Bloque 1).
   GET/POST /ra/nuevo             CRUD-05 · nuevo anclaje (solo institución)
   GET/POST /ra/editar            CRUD-05 · editar anclaje (solo institución)
   POST /ra/eliminar              CRUD-05 · eliminar anclaje (solo institución)
-  GET  /auditoria                reglas de negocio que la base detecta rotas (institución y ente)
+  GET  /observatorio             F-08 · observatorio territorial (reporte RC-08, mockup M-08)
+  GET  /observatorio/territorio  CRUD-08 · estados, municipios y parroquias (solo administrador)
+  GET  /observatorio/categorias  CRUD-08 · categorías (solo administrador)
+  POST /observatorio/catalogo/<crear|renombrar|eliminar>   CRUD-08 (solo administrador)
+  GET  /auditoria                reglas de negocio que la base detecta rotas (institución, ente y administrador)
   POST /rol                      cambiar el actor de la sesión (integración con el login de Alonso)
 """
 import csv
@@ -375,8 +379,6 @@ def accion(nombre):
     return redirect(url_for("bloque1.ficha", e=k[0], m=k[1], p=k[2], h=k[3]))
 
 
-# ---------------------------------------------------------------- auditoría y apoyo
-
 # ---------------------------------------------------------------- F-05 · realidad aumentada (M-05)
 
 def _leer_origen(args):
@@ -566,10 +568,142 @@ def anclaje_eliminar():
     return redirect(destino)
 
 
+# ---------------------------------------------------------------- F-08 · observatorio territorial
+
+PARAMETROS_OBS = ("estado", "municipio", "parroquia", "categoria")
+
+# (artículo + nombre del nivel) para los mensajes de confirmación
+NOMBRE_NIVEL = {"estado": "el estado", "municipio": "el municipio", "parroquia": "la parroquia",
+                "categoria": "la categoría"}
+DEL_NIVEL = {"estado": "del estado", "municipio": "del municipio", "parroquia": "de la parroquia",
+             "categoria": "de la categoría"}
+ETIQUETA_CAMPO = {"estado": "el nombre del estado", "municipio": "el nombre del municipio",
+                  "parroquia": "el nombre de la parroquia", "categoria": "el nombre de la categoría"}
+
+
+@bp.route("/observatorio")
+@requiere_rol("administrador", "institucion", "ente")
+def observatorio():
+    """RC-08 / M-08: oferta turística frente al estado de la infraestructura de un territorio."""
+    rol = rol_actual()
+    f = {c: (request.args.get(c) or "").strip() for c in PARAMETROS_OBS}
+    estados = q.estados(rol)
+    municipios = parroquias = []
+    datos = None
+
+    # Cada nivel solo es válido si existe en el catálogo y su nivel superior está elegido.
+    if f["estado"] and f["estado"] not in estados:
+        flash("El estado indicado no existe.", "regla")
+        f["estado"] = f["municipio"] = f["parroquia"] = ""
+    if f["estado"]:
+        municipios = q.municipios(rol, f["estado"])
+        if f["municipio"] and f["municipio"] not in municipios:
+            flash("El municipio indicado no pertenece a ese estado.", "regla")
+            f["municipio"] = f["parroquia"] = ""
+    else:
+        f["municipio"] = f["parroquia"] = ""
+    if f["municipio"]:
+        parroquias = q.parroquias(rol, f["estado"], f["municipio"])
+        if f["parroquia"] and f["parroquia"] not in parroquias:
+            flash("La parroquia indicada no pertenece a ese municipio.", "regla")
+            f["parroquia"] = ""
+    else:
+        f["parroquia"] = ""
+    categorias = q.categorias(rol)
+    if f["categoria"] and f["categoria"] not in categorias:
+        flash("La categoría indicada no existe.", "regla")
+        f["categoria"] = ""
+
+    if f["estado"]:
+        datos = q.observatorio(rol, f)
+    territorio = " › ".join(x for x in (f["estado"], f["municipio"], f["parroquia"]) if x)
+    return render_template("bloque1/observatorio.html", f=f, datos=datos, territorio=territorio,
+                           estados=estados, municipios=municipios, parroquias=parroquias,
+                           categorias=categorias, severidades=q.SEVERIDADES)
+
+
+def _leer_catalogo(f):
+    """Nivel y claves del registro que llegan por formulario (el nivel se valida contra el diccionario)."""
+    nivel = (f.get("nivel") or "").strip()
+    if nivel not in q.CATALOGO:
+        abort(400, description="Tipo de registro no válido.")
+    cols = q.CATALOGO[nivel]["cols"]
+    padres = tuple((f.get(f"p{i}") or "").strip() for i in range(len(cols) - 1))
+    if not all(padres):
+        raise ValueError("Falta indicar el registro superior (estado o municipio).")
+    return nivel, padres
+
+
+@bp.route("/observatorio/catalogo/<accion>", methods=["POST"])
+@requiere_rol("administrador")
+def catalogo_accion(accion):
+    """CRUD-08: crear, renombrar o eliminar un estado, municipio, parroquia o categoría."""
+    if accion not in ("crear", "renombrar", "eliminar"):
+        abort(404)
+    rol = rol_actual()
+    destino = _destino_seguro(request.form.get("next", ""), url_for("bloque1.territorio_gestion"))
+    try:
+        nivel, padres = _leer_catalogo(request.form)
+        largo = q.CATALOGO[nivel]["largos"][-1]
+        etiqueta, ref = NOMBRE_NIVEL[nivel], ETIQUETA_CAMPO[nivel]
+        if accion == "crear":
+            nombre = fm.nombre_catalogo(request.form, "nombre", ref, largo)
+            if q.crear_catalogo(rol, nivel, padres, nombre) == 0:
+                raise ValueError(f"Ya existe {etiqueta} con un nombre equivalente (se ignoran mayúsculas y tildes).")
+            flash(f"Se creó {etiqueta} «{nombre}».", "ok")
+        else:
+            actual = (request.form.get("actual") or "").strip()
+            if not actual:
+                raise ValueError("Falta identificar el registro.")
+            clave = padres + (actual,)
+            if accion == "renombrar":
+                nuevo = fm.nombre_catalogo(request.form, "nuevo", ref, largo)
+                if q.renombrar_catalogo(rol, nivel, clave, nuevo) == 0:
+                    raise ValueError("No se cambió el nombre: el registro ya no existe o ya hay otro con un nombre equivalente.")
+                flash(f"Se cambió el nombre {DEL_NIVEL[nivel]} «{actual}» a «{nuevo}».", "ok")
+            else:
+                if q.eliminar_catalogo(rol, nivel, clave) == 0:
+                    raise ValueError("El registro ya no existe.")
+                flash(f"Se eliminó {etiqueta} «{actual}».", "ok")
+    except ValueError as exc:
+        flash(str(exc), "regla")
+    except oracledb.Error as exc:
+        texto, tipo = mensaje_amigable(exc)
+        flash(texto, tipo)
+    return redirect(destino)
+
+
+@bp.route("/observatorio/territorio")
+@requiere_rol("administrador")
+def territorio_gestion():
+    """CRUD-08 · estados, municipios y parroquias: se baja de nivel con ?estado=&municipio=."""
+    rol = rol_actual()
+    estado = (request.args.get("estado") or "").strip()
+    municipio = (request.args.get("municipio") or "").strip()
+    estados = q.listar_catalogo(rol, "estado")
+    if estado and estado not in [e["nombre"] for e in estados]:
+        flash("El estado indicado no existe.", "regla")
+        estado = municipio = ""
+    municipios = q.listar_catalogo(rol, "municipio", (estado,)) if estado else None
+    if municipio and (municipios is None or municipio not in [m["nombre"] for m in municipios]):
+        flash("El municipio indicado no pertenece a ese estado.", "regla")
+        municipio = ""
+    parroquias = q.listar_catalogo(rol, "parroquia", (estado, municipio)) if municipio else None
+    return render_template("bloque1/territorio.html", estado=estado, municipio=municipio, estados=estados,
+                           municipios=municipios, parroquias=parroquias)
+
+
+@bp.route("/observatorio/categorias")
+@requiere_rol("administrador")
+def categorias_gestion():
+    """CRUD-08 · categorías de hitos y rutas."""
+    return render_template("bloque1/categorias.html", categorias=q.listar_catalogo(rol_actual(), "categoria"))
+
+
 # ---------------------------------------------------------------- auditoría y apoyo
 
 @bp.route("/auditoria")
-@requiere_rol("institucion", "ente")
+@requiere_rol("institucion", "ente", "administrador")
 def auditoria():
     return render_template("bloque1/auditoria.html", filas=q.violaciones(rol_actual()))
 

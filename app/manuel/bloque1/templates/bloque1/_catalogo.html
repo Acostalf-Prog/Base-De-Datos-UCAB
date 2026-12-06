@@ -1,0 +1,48 @@
+{# Piezas comunes de la gestión de territorio y categorías (CRUD-08). Se importan «with context». #}
+
+{% macro alta(nivel, padres, destino, rotulo, ejemplo) %}
+<form class="en-linea alta" method="post" action="{{ url_for('bloque1.catalogo_accion', accion='crear') }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="next" value="{{ destino }}">
+  <input type="hidden" name="nivel" value="{{ nivel }}">
+  {% for v in padres %}<input type="hidden" name="p{{ loop.index0 }}" value="{{ v }}">{% endfor %}
+  <label>{{ rotulo }} <input name="nombre" required maxlength="100" placeholder="{{ ejemplo }}"></label>
+  <button class="boton" type="submit">Agregar</button>
+</form>
+{% endmacro %}
+
+{% macro acciones(nivel, padres, fila, destino) %}
+{% if fila.total_dep == 0 %}
+<div class="acciones-fila">
+  <details class="renombrar">
+    <summary class="mini">Cambiar nombre</summary>
+    <form class="en-linea" method="post" action="{{ url_for('bloque1.catalogo_accion', accion='renombrar') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ destino }}">
+      <input type="hidden" name="nivel" value="{{ nivel }}">
+      {% for v in padres %}<input type="hidden" name="p{{ loop.index0 }}" value="{{ v }}">{% endfor %}
+      <input type="hidden" name="actual" value="{{ fila.nombre }}">
+      <input name="nuevo" required maxlength="100" value="{{ fila.nombre }}" aria-label="Nuevo nombre">
+      <button class="mini" type="submit">Guardar</button>
+    </form>
+  </details>
+  <form method="post" action="{{ url_for('bloque1.catalogo_accion', accion='eliminar') }}"
+        data-confirma="¿Eliminar «{{ fila.nombre }}»? Esta operación no se puede deshacer."
+        onsubmit="return confirm(this.dataset.confirma)">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ destino }}">
+    <input type="hidden" name="nivel" value="{{ nivel }}">
+    {% for v in padres %}<input type="hidden" name="p{{ loop.index0 }}" value="{{ v }}">{% endfor %}
+    <input type="hidden" name="actual" value="{{ fila.nombre }}">
+    <button class="mini peligro" type="submit">Eliminar</button>
+  </form>
+</div>
+{% else %}
+<span class="menor" title="Los nombres forman parte de la clave de la que cuelgan otros registros: solo se eliminan o renombran los que no tienen dependientes.">No se puede eliminar ni renombrar</span>
+{% endif %}
+{% endmacro %}
+
+{% macro dependientes(fila) %}
+{% if fila.total_dep == 0 %}<span class="insignia bien">Sin dependientes</span>
+{% else %}{% for etiqueta, n in fila.dependientes if n %}<span class="insignia etiqueta">{{ n }} {{ etiqueta }}</span> {% endfor %}{% endif %}
+{% endmacro %}

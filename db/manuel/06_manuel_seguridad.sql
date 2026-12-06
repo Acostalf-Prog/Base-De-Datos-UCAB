@@ -17,6 +17,9 @@
 --                          operaciones del paquete PKG_HITO (alta, baja, horarios, categorías).
 --   Rol ROL_ENTE_TURISMO   consulta todo el Bloque 1 (incluida la custodia y la auditoría),
 --                          sin modificar nada.
+--   Rol ROL_ADMINISTRADOR  F-08 / CRUD-08: mantiene el territorio (estado, municipio, parroquia) y las
+--                          categorías, y consulta el observatorio territorial (RC-08). Consulta todo el
+--                          Bloque 1, pero no gestiona hitos, eventos ni anclajes: eso es de la institución.
 --   Cuentas APP_*          las usa la aplicación web según el actor que inició sesión.
 --                          Una cuenta sin privilegio sobre un objeto no puede tocarlo, aunque
 --                          la aplicación tuviera un error: la base se protege sola.
@@ -41,9 +44,10 @@ SET FEEDBACK ON
 CREATE ROLE IF NOT EXISTS rol_visitante;
 CREATE ROLE IF NOT EXISTS rol_institucion;
 CREATE ROLE IF NOT EXISTS rol_ente_turismo;
+CREATE ROLE IF NOT EXISTS rol_administrador;
 
 -- ---------- 2. Privilegio de sistema ----------
-GRANT CREATE SESSION TO rol_visitante, rol_institucion, rol_ente_turismo;
+GRANT CREATE SESSION TO rol_visitante, rol_institucion, rol_ente_turismo, rol_administrador;
 
 -- ---------- 3. Privilegios de objeto: consulta (los tres roles) ----------
 GRANT SELECT ON rutas.estado              TO rol_visitante, rol_institucion, rol_ente_turismo;
@@ -57,13 +61,25 @@ GRANT SELECT ON rutas.evento              TO rol_visitante, rol_institucion, rol
 GRANT SELECT ON rutas.anclaje_de_ra       TO rol_visitante, rol_institucion, rol_ente_turismo;
 GRANT SELECT ON rutas.evaluacion          TO rol_visitante, rol_institucion, rol_ente_turismo;
 
+-- El administrador consulta el Bloque 1 completo (no modifica hitos, eventos ni anclajes).
+GRANT SELECT ON rutas.estado              TO rol_administrador;
+GRANT SELECT ON rutas.municipio           TO rol_administrador;
+GRANT SELECT ON rutas.parroquia           TO rol_administrador;
+GRANT SELECT ON rutas.categoria           TO rol_administrador;
+GRANT SELECT ON rutas.hito                TO rol_administrador;
+GRANT SELECT ON rutas.hito_horario_visita TO rol_administrador;
+GRANT SELECT ON rutas.clasifica           TO rol_administrador;
+GRANT SELECT ON rutas.evento              TO rol_administrador;
+GRANT SELECT ON rutas.anclaje_de_ra       TO rol_administrador;
+GRANT SELECT ON rutas.evaluacion          TO rol_administrador;
+
 -- El visitante escribe sus propias evaluaciones (la validación de que el visitante
 -- exista la hace la clave foránea hacia VISITANTE, creada en el script 90).
 GRANT INSERT ON rutas.evaluacion          TO rol_visitante;
 
 -- ---------- 4. Privilegios de objeto: custodia y auditoría ----------
-GRANT SELECT ON rutas.custodia            TO rol_institucion, rol_ente_turismo;
-GRANT SELECT ON rutas.v_b1_violaciones    TO rol_institucion, rol_ente_turismo;
+GRANT SELECT ON rutas.custodia            TO rol_institucion, rol_ente_turismo, rol_administrador;
+GRANT SELECT ON rutas.v_b1_violaciones    TO rol_institucion, rol_ente_turismo, rol_administrador;
 
 -- ---------- 5. Privilegios de objeto: gestión patrimonial (solo ROL_INSTITUCION) ----------
 GRANT EXECUTE ON rutas.pkg_hito           TO rol_institucion;
@@ -73,22 +89,47 @@ GRANT INSERT, DELETE         ON rutas.custodia      TO rol_institucion;
 -- Solo estas columnas del hito se pueden cambiar con UPDATE directo:
 GRANT UPDATE (estado_operativo, latitud, longitud, elevacion) ON rutas.hito TO rol_institucion;
 
+-- ---------- 5b. Administrador de la plataforma (CRUD-08) ----------
+-- Mantiene el territorio y las categorías. El borrado de un registro con dependientes lo rechaza la
+-- clave foránea (ORA-02292); la aplicación además lo comprueba antes para explicarlo.
+GRANT INSERT, UPDATE, DELETE ON rutas.estado     TO rol_administrador;
+GRANT INSERT, UPDATE, DELETE ON rutas.municipio  TO rol_administrador;
+GRANT INSERT, UPDATE, DELETE ON rutas.parroquia  TO rol_administrador;
+GRANT INSERT, UPDATE, DELETE ON rutas.categoria  TO rol_administrador;
+
+-- El observatorio (RC-08) cruza el Bloque 1 con rutas, vías, tramos e incidencias (Bloque 2) y con la
+-- institución que custodia cada hito (Bloque 3). Solo lectura. Estas tablas son de Pablo y de Alonso:
+-- cuando ellos agreguen rol_administrador a sus propios GRANT SELECT, estas líneas pueden retirarse.
+GRANT SELECT ON rutas.ruta                TO rol_administrador;
+GRANT SELECT ON rutas.compone             TO rol_administrador;
+GRANT SELECT ON rutas.tematiza            TO rol_administrador;
+GRANT SELECT ON rutas.se_despliega        TO rol_administrador;
+GRANT SELECT ON rutas.via                 TO rol_administrador;
+GRANT SELECT ON rutas.tramo_de_via        TO rol_administrador;
+GRANT SELECT ON rutas.incidencia          TO rol_administrador;
+GRANT SELECT ON rutas.elemento_afectable  TO rol_administrador;
+GRANT SELECT ON rutas.punto_de_ruta       TO rol_administrador;
+GRANT SELECT ON rutas.institucion         TO rol_administrador;
+
 -- ---------- 6. Cuentas de la aplicación ----------
-DROP USER IF EXISTS app_visitante   CASCADE;
-DROP USER IF EXISTS app_institucion CASCADE;
-DROP USER IF EXISTS app_ente        CASCADE;
+DROP USER IF EXISTS app_visitante     CASCADE;
+DROP USER IF EXISTS app_institucion   CASCADE;
+DROP USER IF EXISTS app_ente          CASCADE;
+DROP USER IF EXISTS app_administrador CASCADE;
 
-CREATE USER app_visitante   IDENTIFIED BY "&clave_demo";
-CREATE USER app_institucion IDENTIFIED BY "&clave_demo";
-CREATE USER app_ente        IDENTIFIED BY "&clave_demo";
+CREATE USER app_visitante     IDENTIFIED BY "&clave_demo";
+CREATE USER app_institucion   IDENTIFIED BY "&clave_demo";
+CREATE USER app_ente          IDENTIFIED BY "&clave_demo";
+CREATE USER app_administrador IDENTIFIED BY "&clave_demo";
 
-GRANT rol_visitante     TO app_visitante;
-GRANT rol_institucion   TO app_institucion;
-GRANT rol_ente_turismo  TO app_ente;
+GRANT rol_visitante      TO app_visitante;
+GRANT rol_institucion    TO app_institucion;
+GRANT rol_ente_turismo   TO app_ente;
+GRANT rol_administrador  TO app_administrador;
 
 -- ---------- 7. Resumen de lo otorgado ----------
 COLUMN rol        FORMAT A20
-COLUMN cuenta     FORMAT A16
+COLUMN cuenta     FORMAT A20
 COLUMN privilegios FORMAT 999
 SET LINESIZE 100
 SET PAGESIZE 50
@@ -97,13 +138,13 @@ PROMPT
 PROMPT === Cuentas y el rol que tiene cada una ===
 SELECT grantee AS cuenta, granted_role AS rol
   FROM dba_role_privs
- WHERE grantee IN ('APP_VISITANTE','APP_INSTITUCION','APP_ENTE')
+ WHERE grantee IN ('APP_VISITANTE','APP_INSTITUCION','APP_ENTE','APP_ADMINISTRADOR')
  ORDER BY grantee;
 
 PROMPT
 PROMPT === Privilegios de objeto otorgados por rol (esquema RUTAS) ===
 SELECT grantee AS rol, COUNT(*) AS privilegios
   FROM dba_tab_privs
- WHERE owner = 'RUTAS' AND grantee IN ('ROL_VISITANTE','ROL_INSTITUCION','ROL_ENTE_TURISMO')
+ WHERE owner = 'RUTAS' AND grantee IN ('ROL_VISITANTE','ROL_INSTITUCION','ROL_ENTE_TURISMO','ROL_ADMINISTRADOR')
  GROUP BY grantee
  ORDER BY grantee;

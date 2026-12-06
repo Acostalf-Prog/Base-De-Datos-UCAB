@@ -1,0 +1,66 @@
+{% extends "bloque1/base.html" %}
+{% from "bloque1/_catalogo.html" import alta, acciones, dependientes with context %}
+{% block titulo %}Gestión territorial{% endblock %}
+{% block contenido %}
+<p class="migas"><a href="{{ url_for('bloque1.observatorio', estado=estado or None, municipio=municipio or None) }}">Observatorio</a> › Gestión del territorio</p>
+<div class="cabecera"><div>
+  <h1>Gestión del territorio</h1>
+  <p class="sub">CRUD-08 · Estados, municipios y parroquias. Un municipio se identifica dentro de su estado y una parroquia dentro de su municipio, porque los nombres se repiten.
+    Solo se elimina un registro que no tiene dependientes. Por la misma razón, solo se cambia el nombre a los registros sin dependientes: el nombre forma parte de la clave de la que cuelgan los demás.</p>
+</div>
+<div class="acciones">
+  <a class="boton secundario" href="{{ url_for('bloque1.categorias_gestion') }}">Gestionar categorías</a>
+</div></div>
+
+<section class="panel">
+  <h2>Estados <span class="contador">{{ estados|length }}</span></h2>
+  {{ alta('estado', (), request.full_path.rstrip('?'), 'Nuevo estado', 'Ej.: Anzoátegui') }}
+  <div class="tabla-caja"><table class="tabla chica">
+    <thead><tr><th>Estado</th><th>Dependientes</th><th>Acciones</th></tr></thead>
+    <tbody>
+    {% for f in estados %}
+      <tr {{ 'class=fila-sel' if f.nombre == estado }}>
+        <td><a href="{{ url_for('bloque1.territorio_gestion', estado=f.nombre) }}">{{ f.nombre }}</a></td>
+        <td>{{ dependientes(f) }}</td>
+        <td>{{ acciones('estado', (), f, request.full_path.rstrip('?')) }}</td>
+      </tr>
+    {% else %}<tr><td colspan="3" class="vacio">No hay estados registrados.</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+
+{% if estado %}
+<section class="panel sep">
+  <h2>Municipios de {{ estado }} <span class="contador">{{ municipios|length }}</span></h2>
+  {{ alta('municipio', (estado,), request.full_path.rstrip('?'), 'Nuevo municipio', 'Ej.: Sucre') }}
+  <div class="tabla-caja"><table class="tabla chica">
+    <thead><tr><th>Municipio</th><th>Dependientes</th><th>Acciones</th></tr></thead>
+    <tbody>
+    {% for f in municipios %}
+      <tr {{ 'class=fila-sel' if f.nombre == municipio }}>
+        <td><a href="{{ url_for('bloque1.territorio_gestion', estado=estado, municipio=f.nombre) }}">{{ f.nombre }}</a></td>
+        <td>{{ dependientes(f) }}</td>
+        <td>{{ acciones('municipio', (estado,), f, request.full_path.rstrip('?')) }}</td>
+      </tr>
+    {% else %}<tr><td colspan="3" class="vacio">Este estado no tiene municipios registrados.</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+{% endif %}
+
+{% if municipio %}
+<section class="panel sep">
+  <h2>Parroquias de {{ municipio }} ({{ estado }}) <span class="contador">{{ parroquias|length }}</span></h2>
+  {{ alta('parroquia', (estado, municipio), request.full_path.rstrip('?'), 'Nueva parroquia', 'Ej.: San José') }}
+  <div class="tabla-caja"><table class="tabla chica">
+    <thead><tr><th>Parroquia</th><th>Dependientes</th><th>Acciones</th></tr></thead>
+    <tbody>
+    {% for f in parroquias %}
+      <tr>
+        <td>{{ f.nombre }}</td>
+        <td>{{ dependientes(f) }}</td>
+        <td>{{ acciones('parroquia', (estado, municipio), f, request.full_path.rstrip('?')) }}</td>
+      </tr>
+    {% else %}<tr><td colspan="3" class="vacio">Este municipio no tiene parroquias registradas.</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}

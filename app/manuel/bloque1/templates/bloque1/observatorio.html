@@ -1,0 +1,179 @@
+{% extends "bloque1/base.html" %}
+{% block titulo %}Observatorio territorial{% endblock %}
+
+{% macro insignia_severidad(valor) %}
+  {% set clase = {'crítica': 'mal', 'media': 'alerta', 'baja': 'aviso'}.get(valor, '') %}
+  <span class="insignia {{ clase }}">{{ valor }}</span>
+{% endmacro %}
+
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>Observatorio territorial de oferta e infraestructura</h1>
+    <p class="sub">Cruza la oferta turística con el estado de la infraestructura de un territorio para detectar brechas
+      y priorizar el mantenimiento (RC-08). Elija un estado y, si lo desea, un municipio, una parroquia y una categoría.</p>
+  </div>
+</div>
+
+<form class="filtros" method="get" action="{{ url_for('bloque1.observatorio') }}">
+  <div class="campo">
+    <label for="o-e">Estado</label>
+    <select id="o-e" name="estado" required data-valor="{{ f.estado }}">
+      <option value="">Seleccione…</option>
+      {% for e in estados %}<option {{ 'selected' if e == f.estado }}>{{ e }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="campo">
+    <label for="o-m">Municipio</label>
+    <select id="o-m" name="municipio" data-valor="{{ f.municipio }}">
+      <option value="">{{ 'Todos' if f.estado else 'Elija un estado' }}</option>
+      {% for m in municipios %}<option {{ 'selected' if m == f.municipio }}>{{ m }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="campo">
+    <label for="o-p">Parroquia</label>
+    <select id="o-p" name="parroquia" data-valor="{{ f.parroquia }}">
+      <option value="">{{ 'Todas' if f.municipio else 'Elija un municipio' }}</option>
+      {% for p in parroquias %}<option {{ 'selected' if p == f.parroquia }}>{{ p }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="campo">
+    <label for="o-c">Categoría (opcional)</label>
+    <select id="o-c" name="categoria">
+      <option value="">Todas</option>
+      {% for c in categorias %}<option {{ 'selected' if c == f.categoria }}>{{ c }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="campo botones">
+    <button class="boton" type="submit">Consultar</button>
+    <a class="boton secundario" href="{{ url_for('bloque1.observatorio') }}">Limpiar</a>
+  </div>
+</form>
+
+{% if datos is none %}
+  <div class="panel centrado">
+    <p><strong>Elija un estado para ver el observatorio.</strong></p>
+    <p class="menor">Verá cuatro indicadores, los hitos por categoría y estado operativo, las brechas de oferta y las incidencias activas por severidad.</p>
+  </div>
+{% else %}
+  {% set ind = datos.indicadores %}
+  <p class="conteo">Territorio: <strong>{{ territorio }}</strong>{% if f.categoria %} · categoría: <strong>{{ f.categoria }}</strong>{% endif %}</p>
+
+  <section class="indicadores" aria-label="Indicadores">
+    <div class="indicador"><strong>{{ ind.hitos }}</strong><span>Hitos registrados</span></div>
+    <div class="indicador"><strong>{{ ind.rutas }}</strong>
+      <span>Rutas con origen en el territorio</span></div>
+    <div class="indicador {{ 'alerta' if ind.incidencias }}"><strong>{{ ind.incidencias }}</strong><span>Incidencias activas</span></div>
+    <div class="indicador {{ 'alerta' if ind.rutas_afectadas }}"><strong>{{ ind.rutas_afectadas }}</strong>
+      <span>Rutas afectadas por incidencias en sus hitos, vías o tramos</span></div>
+  </section>
+  {% if f.parroquia %}
+    <p class="menor nota-ter">En una parroquia, una ruta «se origina» allí cuando su primera parada es un hito de esa parroquia (la ruta se identifica por municipio y estado de origen).
+      Las vías y los tramos se ubican por municipio; aquí se incluyen los que recorren esas rutas.</p>
+  {% endif %}
+
+  <h2 class="subtitulo">Hitos por categoría y estado operativo</h2>
+  <div class="tabla-caja"><table class="tabla">
+    <thead><tr><th>Categoría</th><th class="num">Disponible</th><th class="num">En restauración</th>
+      <th class="num">Clausurado temporalmente</th><th class="num">Cerrado permanentemente</th><th class="num">Total</th></tr></thead>
+    <tbody>
+    {% for c in datos.por_categoria %}
+      <tr><td>{{ c.nombre_categoria }}</td>
+        <td class="num">{{ c.disponible }}</td><td class="num">{{ c.en_restauracion }}</td>
+        <td class="num">{{ c.clausurado }}</td><td class="num">{{ c.cerrado }}</td><td class="num"><strong>{{ c.total }}</strong></td></tr>
+    {% else %}
+      <tr><td colspan="6" class="vacio">No hay hitos registrados en este territorio{% if f.categoria %} con esa categoría{% endif %}.</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  <p class="menor">Un hito con varias categorías se cuenta en cada una; por eso la suma de los totales puede superar a los hitos registrados.</p>
+
+  <h2 class="subtitulo">Brechas de oferta</h2>
+  <div class="tabla-caja"><table class="tabla">
+    <thead><tr><th>Categoría</th><th class="num">Hitos</th><th class="num">Rutas</th><th>Brecha</th></tr></thead>
+    <tbody>
+    {% for b in datos.brechas %}
+      <tr><td>{{ b.nombre_categoria }}</td><td class="num">{{ b.n_hitos }}</td><td class="num">{{ b.n_rutas }}</td>
+        <td><span class="insignia {{ 'mal' if b.brecha == 'Sin hitos ni rutas' else 'alerta' }}">{{ b.brecha }}</span></td></tr>
+    {% else %}
+      <tr><td colspan="4" class="vacio">Sin brechas: toda categoría tiene hitos y rutas en este territorio.</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  <p class="menor">Una categoría tiene una brecha cuando no hay rutas con esa temática que se originen en el territorio («Sin rutas»), o cuando tampoco hay hitos con esa categoría («Sin hitos ni rutas»).
+    «Sin hitos» indica una categoría con rutas pero sin hitos.</p>
+
+  <h2 class="subtitulo">Incidencias activas por severidad</h2>
+  <p class="resumen-sev">
+    {% for s in severidades %}{{ insignia_severidad(s) }} <strong>{{ datos.por_severidad.get(s, 0) }}</strong>&nbsp;&nbsp;{% endfor %}
+  </p>
+  <div class="tabla-caja"><table class="tabla">
+    <thead><tr><th class="num">Reporte</th><th>Severidad</th><th>Elemento afectado</th><th>Institución custodia</th><th>Rutas afectadas</th></tr></thead>
+    <tbody>
+    {% for i in datos.incidencias %}
+      <tr>
+        <td class="num">{{ i.numero_reporte }}</td>
+        <td>{{ insignia_severidad(i.severidad) }}</td>
+        <td><span class="insignia etiqueta">{{ {'hito': 'Hito', 'via': 'Vía', 'tramo': 'Tramo de vía'}.get(i.tipo, i.tipo) }}</span>
+            {{ i.elemento }}
+            <div class="menor">{% if i.nombre_parroquia %}{{ i.nombre_parroquia }}, {% endif %}{{ i.nombre_municipio }}</div></td>
+        <td>{% if i.tipo == 'hito' %}{{ i.custodia or 'Sin custodia registrada' }}{% else %}<span class="menor">No aplica (no es un hito)</span>{% endif %}</td>
+        <td>{% if i.n_rutas %}<strong>{{ i.n_rutas }}</strong> · {{ i.rutas }}{% else %}<span class="menor">Ninguna ruta lo usa</span>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="vacio">No hay incidencias activas que afecten a este territorio.</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+
+  <details class="panel detalle-hitos">
+    <summary>Detalle de hitos e institución responsable de cada uno ({{ datos.hitos|length }})</summary>
+    <div class="tabla-caja"><table class="tabla chica">
+      <thead><tr><th>Hito</th><th>Parroquia</th><th>Municipio</th><th>Estado</th><th>Estado operativo</th><th>Institución responsable</th></tr></thead>
+      <tbody>
+      {% for h in datos.hitos %}
+        <tr>
+          <td><a href="{{ url_for('bloque1.ficha', e=h.nombre_estado, m=h.nombre_municipio, p=h.nombre_parroquia, h=h.nombre_hito) }}">{{ h.nombre_hito }}</a></td>
+          <td>{{ h.nombre_parroquia }}</td><td>{{ h.nombre_municipio }}</td><td>{{ h.nombre_estado }}</td>
+          <td>{{ h.estado_operativo }}</td><td>{{ h.instituciones or 'Sin custodia registrada' }}</td>
+        </tr>
+      {% else %}<tr><td colspan="6" class="vacio">No hay hitos en este territorio.</td></tr>{% endfor %}
+      </tbody></table></div>
+  </details>
+{% endif %}
+
+{% if rol == 'administrador' %}
+<section class="panel gestion-ra">
+  <h2>Gestión del territorio y de las categorías</h2>
+  <p class="menor">Nuevo y editar territorio, nueva y editar categoría. Se elimina solo lo que no tiene dependientes.</p>
+  <div class="acciones">
+    <a class="boton" href="{{ url_for('bloque1.territorio_gestion', estado=f.estado or None, municipio=f.municipio or None) }}">Gestionar territorio</a>
+    <a class="boton" href="{{ url_for('bloque1.categorias_gestion') }}">Gestionar categorías</a>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const e = document.getElementById('o-e'), m = document.getElementById('o-m'), p = document.getElementById('o-p');
+  function llenar(sel, lista, vacio) {
+    sel.innerHTML = '';
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = vacio; sel.appendChild(o0);
+    lista.forEach(function (t) { const o = document.createElement('option'); o.textContent = t; o.value = t; sel.appendChild(o); });
+  }
+  async function cargarMunicipios() {
+    if (!e.value) { llenar(m, [], 'Elija un estado'); llenar(p, [], 'Elija un municipio'); return; }
+    const r = await fetch('{{ url_for("bloque1.api_municipios") }}?estado=' + encodeURIComponent(e.value));
+    llenar(m, await r.json(), 'Todos');
+    llenar(p, [], 'Elija un municipio');
+  }
+  async function cargarParroquias() {
+    if (!m.value) { llenar(p, [], 'Elija un municipio'); return; }
+    const r = await fetch('{{ url_for("bloque1.api_parroquias") }}?estado=' + encodeURIComponent(e.value) +
+                          '&municipio=' + encodeURIComponent(m.value));
+    llenar(p, await r.json(), 'Todas');
+  }
+  e.addEventListener('change', cargarMunicipios);
+  m.addEventListener('change', cargarParroquias);
+})();
+</script>
+{% endblock %}

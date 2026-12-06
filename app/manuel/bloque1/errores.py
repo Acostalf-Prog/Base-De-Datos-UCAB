@@ -27,6 +27,24 @@ RESTRICCIONES = {
     "PK_CLASIFICA":             "El hito ya tiene esa categoría.",
     "FK_HITO_PARROQUIA":        "El estado, municipio y parroquia indicados no forman un territorio válido.",
     "FK_CLASIFICA_CATEGORIA":   "La categoría indicada no existe.",
+    "FK_MUNICIPIO_ESTADO":      "El estado indicado no existe.",
+    "FK_PARROQUIA_MUNICIPIO":   "El municipio indicado no existe en ese estado.",
+    "PK_ESTADO":                "Ya existe un estado con ese nombre.",
+    "PK_MUNICIPIO":             "Ya existe un municipio con ese nombre en ese estado.",
+    "PK_PARROQUIA":             "Ya existe una parroquia con ese nombre en ese municipio.",
+    "PK_CATEGORIA":             "Ya existe una categoría con ese nombre.",
+}
+
+# Si el error es ORA-02292 (se intentó borrar o cambiar un registro que otros usan), la restricción
+# que nombra Oracle es la del registro HIJO. El mensaje se redacta desde el punto de vista del padre.
+RESTRICCIONES_HIJO = {
+    "FK_MUNICIPIO_ESTADO":    "No se puede eliminar ni cambiar el nombre del estado: tiene municipios registrados.",
+    "FK_PARROQUIA_MUNICIPIO": "No se puede eliminar ni cambiar el nombre del municipio: tiene parroquias registradas.",
+    "FK_HITO_PARROQUIA":      "No se puede eliminar ni cambiar el nombre de la parroquia: tiene hitos registrados.",
+    "FK_RUTA_MUNICIPIO":      "No se puede eliminar ni cambiar el nombre del municipio: hay rutas con origen en él.",
+    "FK_VIA_MUNICIPIO":       "No se puede eliminar ni cambiar el nombre del municipio: tiene vías registradas.",
+    "FK_CLASIFICA_CATEGORIA": "No se puede eliminar ni cambiar el nombre de la categoría: hay hitos clasificados con ella.",
+    "FK_TEMATIZA_CATEGORIA":  "No se puede eliminar ni cambiar el nombre de la categoría: hay rutas que la usan como temática.",
 }
 
 _RE_RESTRICCION = re.compile(r"\(([A-Z0-9_$]+)\.([A-Z0-9_$#]+)\)")
@@ -55,6 +73,8 @@ def mensaje_amigable(exc):
 
     if codigo in (2290, 2291, 2292, 1):
         nombre = _nombre_restriccion(texto)
+        if codigo == 2292 and nombre in RESTRICCIONES_HIJO:
+            return (RESTRICCIONES_HIJO[nombre], "regla")
         if nombre in RESTRICCIONES:
             return (RESTRICCIONES[nombre], "regla")
         if codigo == 2292:
@@ -66,6 +86,8 @@ def mensaje_amigable(exc):
     if codigo in (1031, 41900, 942, 6550) or "PLS-00201" in texto:
         return ("Su rol no tiene permiso para realizar esta operación.", "permiso")
 
+    if codigo == 12899:
+        return ("Un texto es demasiado largo para el campo (las tildes ocupan más espacio).", "regla")
     if codigo in (1400, 1407):
         return ("Falta un dato obligatorio.", "regla")
     if codigo in (1438, 1722, 1426):

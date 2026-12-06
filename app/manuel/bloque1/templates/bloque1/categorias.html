@@ -1,0 +1,30 @@
+{% extends "bloque1/base.html" %}
+{% from "bloque1/_catalogo.html" import alta, acciones, dependientes with context %}
+{% block titulo %}Gestión de categorías{% endblock %}
+{% block contenido %}
+<p class="migas"><a href="{{ url_for('bloque1.observatorio') }}">Observatorio</a> › Gestión de categorías</p>
+<div class="cabecera"><div>
+  <h1>Gestión de categorías</h1>
+  <p class="sub">CRUD-08 · Categorías con las que se clasifican los hitos y se tematizan las rutas. Solo se elimina una categoría que no tiene dependientes
+    (hitos clasificados ni rutas); por la misma razón solo se cambia el nombre a las que no los tienen.</p>
+</div>
+<div class="acciones">
+  <a class="boton secundario" href="{{ url_for('bloque1.territorio_gestion') }}">Gestionar territorio</a>
+</div></div>
+
+<section class="panel">
+  <h2>Categorías <span class="contador">{{ categorias|length }}</span></h2>
+  {{ alta('categoria', (), request.full_path.rstrip('?'), 'Nueva categoría', 'Ej.: Museo') }}
+  <div class="tabla-caja"><table class="tabla chica">
+    <thead><tr><th>Categoría</th><th>Dependientes</th><th>Acciones</th></tr></thead>
+    <tbody>
+    {% for f in categorias %}
+      <tr>
+        <td>{{ f.nombre }}</td>
+        <td>{{ dependientes(f) }}</td>
+        <td>{{ acciones('categoria', (), f, request.full_path.rstrip('?')) }}</td>
+      </tr>
+    {% else %}<tr><td colspan="3" class="vacio">No hay categorías registradas.</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+{% endblock %}

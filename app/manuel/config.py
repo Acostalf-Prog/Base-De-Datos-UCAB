@@ -21,6 +21,7 @@ CUENTAS = {
     "visitante":   "app_visitante",
     "institucion": "app_institucion",
     "ente":        "app_ente",
+    "administrador": "app_administrador",   # F-08 · CRUD-08 (territorio y categorías)
 }
 
 # Nombre legible de cada actor (se muestra en la barra superior).
@@ -28,6 +29,7 @@ ETIQUETAS_ROL = {
     "visitante":   "Visitante",
     "institucion": "Institución patrimonial",
     "ente":        "Ente de turismo",
+    "administrador": "Administrador de la plataforma",
 }
 
 ROL_POR_DEFECTO = "visitante"
