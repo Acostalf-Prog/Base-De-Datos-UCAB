@@ -1,0 +1,157 @@
+{% extends "bloque1/base.html" %}
+{% block titulo %}Evaluaciones de rutas{% endblock %}
+
+{% macro cabecera(col, etiqueta) %}
+  <th aria-sort="{{ ('ascending' if direccion == 'asc' else 'descending') if orden == col else 'none' }}">
+    <a class="orden" href="{{ url_con(orden=col, dir=('desc' if orden == col and direccion == 'asc' else 'asc'), pagina=None) }}">
+      {{ etiqueta }}<span class="flecha">{% if orden == col %}{{ '▲' if direccion == 'asc' else '▼' }}{% else %}↕{% endif %}</span>
+    </a>
+  </th>
+{% endmacro %}
+
+{% macro estrellas(n) %}<span class="estrellas" title="{{ n }} de 5">{{ '★' * n }}{{ '☆' * (5 - n) }}</span>{% endmacro %}
+
+{% block contenido %}
+<div class="cabecera">
+  <div>
+    <h1>Evaluaciones y calidad de una ruta</h1>
+    <p class="sub">Calificación, seguridad percibida y opiniones de los visitantes. La marca «verificada» indica que quien opina completó un recorrido de la ruta (RR-09).
+      Solo puede evaluar quien recorrió la ruta o registró su paso por uno de sus hitos (RR-08); las evaluaciones no se editan ni se eliminan.</p>
+  </div>
+  <div class="acciones">
+    {% if rol == 'visitante' %}<a class="boton secundario" href="{{ url_for('bloque1.evaluaciones_mias') }}">Ver mis evaluaciones</a>{% endif %}
+  </div>
+</div>
+
+<form class="filtros" method="get" action="{{ url_for('bloque1.evaluaciones') }}">
+  <div class="campo ancho">
+    <label for="f-ruta">Ruta</label>
+    <select id="f-ruta" name="ruta" onchange="this.form.submit()">
+      <option value="">Seleccione una ruta…</option>
+      {% for t in tablero %}
+        <option value="{{ t.id_objeto }}" {{ 'selected' if t.id_objeto == ruta_id }}>{{ t.nombre_ruta }} — {{ t.nombre_municipio }}, {{ t.nombre_estado }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="campo">
+    <label for="f-tam">Filas por página</label>
+    <select id="f-tam" name="tamano">
+      {% for t in tamanos %}<option {{ 'selected' if t == tamano }}>{{ t }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="campo chequeo">
+    <label><input type="checkbox" name="verificadas" value="1" {{ 'checked' if solo }}> Solo evaluaciones verificadas</label>
+  </div>
+  <input type="hidden" name="orden" value="{{ orden }}">
+  <input type="hidden" name="dir" value="{{ direccion }}">
+  <div class="campo botones"><button class="boton" type="submit">Aplicar</button></div>
+</form>
+
+{% if ruta %}
+  {% set ind = datos.ind %}
+  <h2>{{ ruta.nombre_ruta }} <span class="menor">{{ ruta.nombre_municipio }}, {{ ruta.nombre_estado }} · {{ ruta.nivel_dificultad }} · {{ ruta.duracion_estimada }} h</span></h2>
+  <section class="indicadores tres-ind">
+    <div class="indicador {{ 'alerta' if ind.n and ind.promedio is not none and ind.promedio < umbral }}">
+      <strong>{{ ind.promedio|b1_num if ind.n else '—' }}</strong><span>calificación promedio (1–5)</span></div>
+    <div class="indicador {{ 'alerta' if ind.n and ind.seguridad is not none and ind.seguridad < umbral }}">
+      <strong>{{ ind.seguridad|b1_num if ind.n else '—' }}</strong><span>seguridad percibida promedio (1–5)</span></div>
+    <div class="indicador">
+      <strong>{{ ind.verificadas|int }} / {{ ind.n }}</strong><span>evaluaciones verificadas sobre el total</span></div>
+  </section>
+  {% if ind.n and ((ind.promedio is not none and ind.promedio < umbral) or (ind.seguridad is not none and ind.seguridad < umbral)) %}
+    <p class="aviso-calidad">Ruta de baja valoración: su promedio está por debajo de {{ umbral }} sobre 5. Se recomienda a la institución revisar su estado.</p>
+  {% endif %}
+
+  <p class="conteo">{% if datos.total %}{{ datos.total }} evaluación(es){% if solo %} verificada(s){% endif %}{% else %}Esta ruta no tiene evaluaciones{% if solo %} verificadas{% endif %}.{% endif %}</p>
+  <div class="tabla-caja">
+  <table class="tabla">
+    <thead><tr>
+      {{ cabecera('fecha', 'Fecha') }}<th>Visitante</th>
+      {{ cabecera('calificacion', 'Calificación') }}{{ cabecera('seguridad', 'Seguridad') }}
+      <th>Opinión</th>{{ cabecera('verificada', 'Verificada') }}
+    </tr></thead>
+    <tbody>
+    {% for f in datos.filas %}
+      <tr>
+        <td>{{ f.fecha_emision|b1_fecha }}</td>
+        <td>{{ f.visitante }}</td>
+        <td>{{ estrellas(f.calificacion) }}</td>
+        <td>{{ estrellas(f.seguridad_percibida) }}</td>
+        <td>{{ f.opinion }}</td>
+        <td>{% if f.marca_verificacion == 1 %}<span class="insignia bien">verificada</span>{% else %}<span class="insignia">sin verificar</span>{% endif %}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="vacio">No hay evaluaciones para mostrar.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  {% if paginas > 1 %}
+  <nav class="paginacion" aria-label="Paginación">
+    {% if pagina > 1 %}<a href="{{ url_con(pagina=pagina - 1) }}">‹ Anterior</a>{% else %}<span class="inactivo">‹ Anterior</span>{% endif %}
+    {% for n in ventana %}
+      {% if n is none %}<span class="puntos">…</span>
+      {% elif n == pagina %}<span class="actual" aria-current="page">{{ n }}</span>
+      {% else %}<a href="{{ url_con(pagina=n) }}">{{ n }}</a>{% endif %}
+    {% endfor %}
+    {% if pagina < paginas %}<a href="{{ url_con(pagina=pagina + 1) }}">Siguiente ›</a>{% else %}<span class="inactivo">Siguiente ›</span>{% endif %}
+  </nav>
+  {% endif %}
+
+  {% if rol == 'visitante' %}
+  <form class="panel formulario ancho-form sep noimprimir" method="post" action="{{ url_for('bloque1.evaluacion_publicar') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+    <input type="hidden" name="objeto" value="{{ ruta_id }}">
+    <h2>Publicar una evaluación de esta ruta</h2>
+    <p class="menor">Solo se acepta si usted completó un recorrido de esta ruta o registró su paso por uno de sus hitos. La marca de verificación la calcula la base de datos.</p>
+    <div class="tres">
+      <label>Tipo de documento
+        <select name="tipo_documento" required>
+          <option value="">Seleccione…</option>
+          {% for t in tipos_documento %}<option value="{{ t }}" {{ 'selected' if t == tipo_doc }}>{{ t }}</option>{% endfor %}
+        </select></label>
+      <label>Número de documento
+        <input name="numero_documento" maxlength="20" value="{{ num_doc }}" required></label>
+      <span></span>
+      <label>Calificación (1 a 5)
+        <select name="calificacion" required>
+          <option value="">—</option>{% for n in (5, 4, 3, 2, 1) %}<option value="{{ n }}">{{ n }} ★</option>{% endfor %}
+        </select></label>
+      <label>Seguridad percibida (1 a 5)
+        <select name="seguridad" required>
+          <option value="">—</option>{% for n in (5, 4, 3, 2, 1) %}<option value="{{ n }}">{{ n }} ★</option>{% endfor %}
+        </select></label>
+    </div>
+    <label>Opinión
+      <textarea name="opinion" rows="3" maxlength="1000" required placeholder="Cuente cómo fue su experiencia en la ruta"></textarea></label>
+    <div class="botones-form"><button class="boton" type="submit">Publicar evaluación</button></div>
+  </form>
+  {% endif %}
+{% else %}
+  <h2>Calidad de las rutas</h2>
+  <p class="nota-ter menor">Seleccione una ruta para ver su detalle. Las rutas con promedio inferior a {{ umbral }} sobre 5 se destacan para revisión institucional.</p>
+  <div class="tabla-caja">
+  <table class="tabla">
+    <thead><tr><th>Ruta</th><th>Municipio</th><th>Evaluaciones</th><th>Calificación</th><th>Seguridad</th><th>Verificadas</th></tr></thead>
+    <tbody>
+    {% for t in tablero %}
+      {% set baja = t.n and ((t.promedio is not none and t.promedio < umbral) or (t.seguridad is not none and t.seguridad < umbral)) %}
+      <tr>
+        <td><a href="{{ url_for('bloque1.evaluaciones', ruta=t.id_objeto) }}">{{ t.nombre_ruta }}</a>
+            {% if baja %}<span class="insignia alerta">baja valoración</span>{% endif %}</td>
+        <td>{{ t.nombre_municipio }}, {{ t.nombre_estado }}</td>
+        <td class="num">{{ t.n }}</td>
+        <td class="num">{{ t.promedio|b1_num if t.n else '—' }}</td>
+        <td class="num">{{ t.seguridad|b1_num if t.n else '—' }}</td>
+        <td class="num">{{ t.verificadas|int }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="vacio">No hay rutas registradas.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% endif %}
+{% endblock %}

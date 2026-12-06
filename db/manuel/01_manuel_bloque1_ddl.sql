@@ -8,7 +8,7 @@
 -- Nombres: se eliminan acentos de los nombres del esquema relacional
 --          (Categoría -> CATEGORIA, Evaluación -> EVALUACION).
 -- Restricciones declarativas incluidas: RR-01, RR-03, RR-04, RR-05, RR-06, RR-07
--- Restricciones por PL/SQL (script 04): RR-02, RR-08, RR-09, RR-33, RR-34
+-- Restricciones por PL/SQL: RR-02 y RR-33 (script 04); RR-08 y RR-09 (script 91); RR-34 pendiente (script 91)
 -- =====================================================================
 
 -- ---------- 1. Eliminación (orden inverso a las dependencias) ----------

@@ -15,6 +15,9 @@ Rutas web del módulo F-01 «Ficha integral de hitos» (Bloque 1).
   GET  /observatorio/territorio  CRUD-08 · estados, municipios y parroquias (solo administrador)
   GET  /observatorio/categorias  CRUD-08 · categorías (solo administrador)
   POST /observatorio/catalogo/<crear|renombrar|eliminar>   CRUD-08 (solo administrador)
+  GET  /evaluaciones             F-04 · evaluaciones de una ruta (reporte RC-04, mockup M-04)
+  POST /evaluaciones/publicar    CRUD-04 · publicar una evaluación (solo visitante; no se edita ni se elimina)
+  GET  /evaluaciones/mias        F-04 · «mis evaluaciones» de un visitante
   GET  /auditoria                reglas de negocio que la base detecta rotas (institución, ente y administrador)
   POST /rol                      cambiar el actor de la sesión (integración con el login de Alonso)
 """
@@ -701,6 +704,98 @@ def categorias_gestion():
 
 
 # ---------------------------------------------------------------- auditoría y apoyo
+
+# ---------------------------------------------------------------- F-04 · evaluaciones de una ruta
+
+def _leer_documento(origen):
+    """Documento del visitante: del formulario o, si no viene, el último usado en la sesión."""
+    tipo = (origen.get("tipo_documento") or session.get("mi_tipo_doc") or "").strip()
+    numero = " ".join((origen.get("numero_documento") or session.get("mi_num_doc") or "").split())
+    return (tipo if tipo in q.TIPOS_DOCUMENTO else ""), numero
+
+
+@bp.route("/evaluaciones")
+@requiere_rol("visitante", "institucion", "ente")
+def evaluaciones():
+    """RC-04 / M-04: calificación, seguridad percibida y opiniones registradas sobre una ruta."""
+    rol = rol_actual()
+    tablero = q.rutas_con_valoracion(rol)
+    ruta = None
+    datos = None
+    ruta_id = _entero(request.args.get("ruta"), None)
+    orden = request.args.get("orden", q.ORDEN_EVALUACION_DEFECTO)
+    if orden not in q.ORDEN_EVALUACION:
+        orden = q.ORDEN_EVALUACION_DEFECTO
+    direccion = "asc" if request.args.get("dir") == "asc" else "desc"
+    solo = request.args.get("verificadas") == "1"
+    tamano = _entero(request.args.get("tamano"), config.PAGINA_POR_DEFECTO)
+    if tamano not in config.TAMANOS_PAGINA:
+        tamano = config.PAGINA_POR_DEFECTO
+    pagina = _entero(request.args.get("pagina"), 1)
+
+    if ruta_id is not None:
+        ruta = q.ruta_por_objeto(rol, ruta_id)
+        if ruta is None:
+            flash("La ruta indicada no existe.", "regla")
+            ruta_id = None
+    paginas, ventana = 1, [1]
+    if ruta is not None:
+        ind = q.indicadores_evaluacion(rol, ruta_id)
+        filas, total, pagina = q.listar_evaluaciones(rol, ruta_id, orden, direccion, solo, pagina, tamano)
+        paginas = max(1, -(-total // tamano))
+        ventana = _ventana(pagina, paginas)
+        datos = dict(ind=ind, filas=filas, total=total)
+    tipo_doc, num_doc = _leer_documento({})
+    return render_template(
+        "bloque1/evaluaciones.html", tablero=tablero, ruta=ruta, ruta_id=ruta_id, datos=datos,
+        orden=orden, direccion=direccion, solo=solo, tamano=tamano, tamanos=config.TAMANOS_PAGINA,
+        pagina=pagina, paginas=paginas, ventana=ventana, umbral=q.UMBRAL_VALORACION_BAJA,
+        tipos_documento=q.TIPOS_DOCUMENTO, tipo_doc=tipo_doc, num_doc=num_doc)
+
+
+@bp.route("/evaluaciones/publicar", methods=["POST"])
+@requiere_rol("visitante")
+def evaluacion_publicar():
+    """CRUD-04: la evaluación solo se crea (no se actualiza ni se borra, para preservar las verificadas)."""
+    rol = rol_actual()
+    destino = _destino_seguro(request.form.get("next", ""), url_for("bloque1.evaluaciones"))
+    try:
+        d = fm.evaluacion(request.form, q.TIPOS_DOCUMENTO)
+        if q.visitante_por_documento(rol, d["tipo"], d["numero"]) is None:
+            raise ValueError("El documento indicado no corresponde a un visitante registrado.")
+        creada = q.crear_evaluacion(rol, d["id_objeto"], d["tipo"], d["numero"],
+                                    d["calificacion"], d["seguridad"], d["opinion"])
+        session["mi_tipo_doc"], session["mi_num_doc"] = d["tipo"], d["numero"]
+        if creada and creada["marca_verificacion"] == 1:
+            flash(f"Evaluación {creada['codigo_resena']} publicada con la marca de recorrido verificado.", "ok")
+        else:
+            flash("Evaluación publicada. Quedó sin verificar: se respalda en su paso por el lugar, "
+                  "no en un recorrido completado.", "ok")
+    except ValueError as exc:
+        flash(str(exc), "regla")
+    except oracledb.Error as exc:
+        texto, tipo = mensaje_amigable(exc)
+        flash(texto, tipo)
+    return redirect(destino)
+
+
+@bp.route("/evaluaciones/mias")
+@requiere_rol("visitante")
+def evaluaciones_mias():
+    """«Mis evaluaciones»: lo que un visitante registrado ha publicado sobre rutas y hitos."""
+    rol = rol_actual()
+    tipo, numero = _leer_documento(request.args)
+    visitante = filas = None
+    if tipo and numero:
+        visitante = q.visitante_por_documento(rol, tipo, numero)
+        if visitante is None:
+            flash("El documento indicado no corresponde a un visitante registrado.", "regla")
+        else:
+            session["mi_tipo_doc"], session["mi_num_doc"] = tipo, numero
+            filas = q.mis_evaluaciones(rol, tipo, numero)
+    return render_template("bloque1/mis_evaluaciones.html", tipos_documento=q.TIPOS_DOCUMENTO,
+                           tipo_doc=tipo, num_doc=numero, visitante=visitante, filas=filas)
+
 
 @bp.route("/auditoria")
 @requiere_rol("institucion", "ente", "administrador")

@@ -74,3 +74,39 @@ def nombre_catalogo(form, campo, etiqueta, max_bytes):
     if len(valor.encode("utf-8")) > max_bytes:
         raise ValueError(f"{etiqueta.capitalize()} es demasiado largo (máximo {max_bytes} bytes; las tildes cuentan doble).")
     return valor
+
+
+def evaluacion(form, tipos_documento):
+    """
+    F-04 · datos de una evaluación (CRUD-04). Valida solo la forma; que el visitante exista (clave
+    foránea), que tenga un recorrido o un paso que respalde la evaluación (RR-08) y la marca de
+    verificación (RR-09) los resuelve la base de datos.
+    """
+    try:
+        id_objeto = int((form.get("objeto") or "").strip())
+    except ValueError:
+        raise ValueError("Falta identificar la ruta o el hito que se evalúa.")
+    tipo = (form.get("tipo_documento") or "").strip()
+    if tipo not in tipos_documento:
+        raise ValueError("Elija el tipo de documento: cédula o pasaporte.")
+    numero = " ".join((form.get("numero_documento") or "").split())
+    if not numero:
+        raise ValueError("Indique el número de documento del visitante.")
+    if len(numero) > 20 or any(c in numero for c in "<>\"'\\|~;"):
+        raise ValueError("El número de documento no es válido (máximo 20 caracteres, sin símbolos especiales).")
+    puntajes = []
+    for campo, etiqueta in (("calificacion", "la calificación"), ("seguridad", "la seguridad percibida")):
+        try:
+            valor = int((form.get(campo) or "").strip())
+        except ValueError:
+            raise ValueError(f"Indique {etiqueta} de 1 a 5 estrellas.")
+        if not 1 <= valor <= 5:
+            raise ValueError(f"{etiqueta.capitalize()} debe ser un número de 1 a 5 estrellas.")
+        puntajes.append(valor)
+    opinion = " ".join((form.get("opinion") or "").split())
+    if not opinion:
+        raise ValueError("Escriba su opinión sobre la experiencia.")
+    if len(opinion) > 1000:
+        raise ValueError("La opinión no puede superar los 1000 caracteres.")
+    return dict(id_objeto=id_objeto, tipo=tipo, numero=numero, calificacion=puntajes[0],
+                seguridad=puntajes[1], opinion=opinion)

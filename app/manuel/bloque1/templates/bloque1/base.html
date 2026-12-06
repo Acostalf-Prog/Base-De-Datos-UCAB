@@ -13,6 +13,7 @@
     <nav>
       <a href="{{ url_for('bloque1.hitos') }}">Hitos</a>
       <a href="{{ url_for('bloque1.realidad_aumentada') }}">Realidad aumentada</a>
+      {% if rol in ('visitante', 'institucion', 'ente') %}<a href="{{ url_for('bloque1.evaluaciones') }}">Evaluaciones</a>{% endif %}
       {% if rol in ('administrador', 'institucion', 'ente') %}<a href="{{ url_for('bloque1.observatorio') }}">Observatorio</a>{% endif %}
       {% if rol == 'institucion' %}<a href="{{ url_for('bloque1.nuevo') }}">Registrar hito</a>{% endif %}
       {% if rol in ('institucion', 'ente', 'administrador') %}<a href="{{ url_for('bloque1.auditoria') }}">Auditoría de reglas</a>{% endif %}

@@ -75,12 +75,64 @@ def sim_observatorio(s):
     raise AssertionError("consulta del observatorio no prevista: " + s[:100])
 
 
+# ---- F-04 · simulación de las consultas de evaluaciones
+EVALUACIONES_RUTA = [dict(codigo_resena=f"RES-{i:04d}", fecha_emision=date(2026, 11, 30 - i),
+                          calificacion=1 + i % 5, seguridad_percibida=1 + (i + 2) % 5,
+                          opinion="Muy buena <script>alert(1)</script>" if i == 0 else f"Opinión {i}",
+                          marca_verificacion=i % 2, visitante=f"Visitante{i} A.") for i in range(0, 14)]
+VISITANTE_EXISTE = {"si": True}
+INDICADORES = {"n": 14, "promedio": 3.0, "seguridad": 3.0, "verificadas": 7, "promedio_verif": 3.1, "seguridad_verif": 3.2}
+RUTAS_TABLERO = [dict(id_objeto=501, nombre_estado="Distrito Capital", nombre_municipio="Libertador",
+                      nombre_ruta="Casco Histórico", n=3, promedio=4.0, seguridad=3.0, verificadas=2),
+                 dict(id_objeto=502, nombre_estado="Distrito Capital", nombre_municipio="Libertador",
+                      nombre_ruta="Ruta Centro <Accesible>", n=3, promedio=2.33, seguridad=2.33, verificadas=2),
+                 dict(id_objeto=503, nombre_estado="Mérida", nombre_municipio="Libertador",
+                      nombre_ruta="Ruta sin evaluar", n=0, promedio=None, seguridad=None, verificadas=0)]
+
+
+def sim_f04(s, binds):
+    if "FROM ruta r LEFT JOIN evaluacion e" in s:
+        return RUTAS_TABLERO
+    if "FROM ruta r WHERE r.id_objeto_evaluable = :id" in s:
+        if binds.get("id") == 999:
+            return []
+        return [dict(nombre_estado="Distrito Capital", nombre_municipio="Libertador",
+                     nombre_ruta="Casco Histórico", duracion_estimada=3, nivel_dificultad="Media")]
+    if "AVG(CASE WHEN marca_verificacion = 1" in s:
+        return [INDICADORES]
+    if s.startswith("SELECT COUNT(*) AS total FROM evaluacion e WHERE"):
+        filas = [f for f in EVALUACIONES_RUTA if f["marca_verificacion"] == 1] \
+            if "e.marca_verificacion = 1" in s else EVALUACIONES_RUTA
+        return [{"total": len(filas)}]
+    if "FROM evaluacion e JOIN visitante v" in s and "FETCH NEXT :cuantas" in s:
+        filas = [f for f in EVALUACIONES_RUTA if f["marca_verificacion"] == 1] \
+            if "e.marca_verificacion = 1" in s else EVALUACIONES_RUTA
+        return filas[binds["desde"]:binds["desde"] + binds["cuantas"]]
+    if s.startswith("SELECT nombres, apellidos FROM visitante"):
+        return [dict(nombres="Ana María", apellidos="Pérez")] if VISITANTE_EXISTE["si"] else []
+    if "FROM evaluacion e LEFT JOIN ruta r" in s:
+        return [dict(codigo_resena="RES-0001", fecha_emision=date(2026, 9, 12), calificacion=5, seguridad_percibida=4,
+                     opinion="Mi opinión <b>x</b>", marca_verificacion=1, tipo="ruta", objeto="Casco Histórico",
+                     municipio="Libertador"),
+                dict(codigo_resena="RES-0002", fecha_emision=date(2026, 9, 10), calificacion=3, seguridad_percibida=3,
+                     opinion="Otra", marca_verificacion=0, tipo="hito", objeto="Plaza Bolívar", municipio="Libertador")]
+    if s.startswith("SELECT codigo_resena, marca_verificacion FROM evaluacion"):
+        return [dict(codigo_resena="RES-0049", marca_verificacion=CREADA["marca"])]
+    return None
+
+
+CREADA = {"marca": 1}
+
+
 def sim_consultar(rol, sql, binds=None):
     LOG.append((sql, dict(binds or {})))
     for frag, exc in FALLAR.items():
         if frag in sql:
             raise exc
     s = " ".join(sql.split())
+    f04 = sim_f04(s, binds or {})                           # F-04 · evaluaciones de una ruta
+    if f04 is not None:
+        return f04
     if s.startswith("WITH hitos_t AS"):                    # F-08 · observatorio territorial
         return sim_observatorio(s)
     m = re.match(r"SELECT COUNT\(\*\) AS n FROM (\w+) d WHERE", s)
@@ -1113,6 +1165,210 @@ def _():
 
 
 # ------------------------------------------------------------------ sintaxis SQL (sqlglot, si está instalado)
+# ------------------------------------------------------------------ F-04 · evaluaciones de una ruta
+def config_tamanos():
+    import config
+    return config.TAMANOS_PAGINA
+
+
+DATOS_EVAL = dict(objeto="501", tipo_documento="cédula", numero_documento="V-28456123",
+                  calificacion="5", seguridad="4", opinion="Excelente recorrido")
+
+
+@prueba("F-04: sin ruta elegida muestra el tablero de calidad y destaca la ruta de baja valoración")
+def _():
+    c, _t = cliente("visitante")
+    r = c.get("/evaluaciones")
+    t = r.get_data(as_text=True)
+    assert r.status_code == 200
+    assert "Casco Histórico" in t and "baja valoración" in t
+    assert t.count("baja valoración") == 1, "solo la ruta con promedio < 3 debe destacarse (y no la que no tiene evaluaciones)"
+    assert "Ruta Centro &lt;Accesible&gt;" in t, "el nombre de la ruta debe escaparse"
+    assert "Publicar evaluación" not in t, "sin ruta elegida no hay formulario"
+
+
+@prueba("F-04 · RC-04/M-04: con una ruta muestra los tres indicadores, la tabla y el panel de publicación")
+def _():
+    c, _t = cliente("visitante")
+    r = c.get("/evaluaciones", query_string={"ruta": "501"})
+    t = r.get_data(as_text=True)
+    assert r.status_code == 200
+    for esperado in ("calificación promedio", "seguridad percibida promedio", "evaluaciones verificadas sobre el total",
+                     "7 / 14", "Publicar evaluación", "Ver mis evaluaciones", "verificada", "sin verificar"):
+        assert esperado in t, esperado
+    assert "<script>alert(1)</script>" not in t and "&lt;script&gt;" in t, "la opinión debe escaparse"
+    assert "★" in t and 'name="objeto" value="501"' in t
+
+
+@prueba("F-04: la tabla pagina, ordena con lista blanca y filtra las verificadas")
+def _():
+    c, _t = cliente("visitante")
+    t = c.get("/evaluaciones", query_string={"ruta": "501", "tamano": "10"}).get_data(as_text=True)
+    assert "Siguiente" in t and "pagina=2" in t
+    c.get("/evaluaciones", query_string={"ruta": "501", "orden": "calificacion", "dir": "asc"})
+    assert "ORDER BY e.calificacion ASC" in " ".join(buscar("OFFSET :desde")[0].split())
+    c.get("/evaluaciones", query_string={"ruta": "501", "orden": "1; DROP TABLE evaluacion"})
+    assert "DROP" not in " ".join(sqls()), "una columna de orden inválida no debe llegar al SQL"
+    assert "ORDER BY e.fecha_emision DESC" in " ".join(buscar("OFFSET :desde")[0].split())
+    c.get("/evaluaciones", query_string={"ruta": "501", "verificadas": "1"})
+    assert "e.marca_verificacion = 1" in buscar("OFFSET :desde")[0]
+
+
+@prueba("F-04: el visitante se muestra con primer nombre e inicial; nunca su documento")
+def _():
+    c, _t = cliente("institucion")
+    t = c.get("/evaluaciones", query_string={"ruta": "501"}).get_data(as_text=True)
+    assert "Visitante1 A." in t
+    sql = " ".join(buscar("OFFSET :desde")[0].split())
+    assert "SUBSTR(v.nombres" in sql and "e.numero_documento," not in sql.split("FROM")[0]
+    assert "V-28456123" not in t
+    assert "Publicar evaluación" not in t, "la institución solo lee: no ve el formulario"
+
+
+@prueba("F-04: una ruta inexistente avisa y vuelve al tablero")
+def _():
+    c, _t = cliente("visitante")
+    r = c.get("/evaluaciones", query_string={"ruta": "999"})
+    t = r.get_data(as_text=True)
+    assert r.status_code == 200 and "La ruta indicada no existe" in t and "Calidad de las rutas" in t
+
+
+@prueba("F-04: roles: visitante, institución y ente leen; el administrador no entra a /evaluaciones")
+def _():
+    for rol, esperado in (("visitante", 200), ("institucion", 200), ("ente", 200), ("administrador", 302)):
+        c, _t = cliente(rol)
+        assert c.get("/evaluaciones").status_code == esperado, rol
+    c, _t = cliente("administrador")
+    assert 'href="/evaluaciones"' not in c.get("/observatorio").get_data(as_text=True)
+    c, _t = cliente("visitante")
+    assert 'href="/evaluaciones"' in c.get("/hitos").get_data(as_text=True)
+
+
+@prueba("CRUD-04: publicar crea con INSERT y NO envía la marca de verificación (la deriva el trigger, RR-09)")
+def _():
+    CREADA["marca"] = 1
+    c, token = cliente("visitante")
+    r = c.post("/evaluaciones/publicar", data=dict(DATOS_EVAL, csrf=token, next="/evaluaciones?ruta=501"),
+               follow_redirects=True)
+    t = r.get_data(as_text=True)
+    assert "RES-0049 publicada con la marca de recorrido verificado" in t
+    sql, binds = buscar("INSERT INTO evaluacion")
+    assert binds == dict(opinion="Excelente recorrido", calificacion=5, seguridad=4, tipo="cédula",
+                         numero="V-28456123", id_objeto=501)
+    assert ":marca" not in sql and ", 0, :calificacion" in " ".join(sql.split()), "la marca va fija en 0 y el trigger la reemplaza"
+    assert "SYSDATE" in sql, "la fecha de emisión la fija el servidor"
+
+
+@prueba("CRUD-04: si la evaluación queda sin verificar, el mensaje lo explica")
+def _():
+    CREADA["marca"] = 0
+    c, token = cliente("visitante")
+    t = c.post("/evaluaciones/publicar", data=dict(DATOS_EVAL, csrf=token), follow_redirects=True).get_data(as_text=True)
+    assert "Quedó sin verificar" in t
+    CREADA["marca"] = 1
+
+
+@prueba("CRUD-04 · RR-08: si Oracle rechaza por falta de recorrido, el usuario recibe la regla y nada se guarda")
+def _():
+    FALLAR["INSERT INTO evaluacion"] = error_oracle(
+        20008, "ORA-20008: RR-08: solo puede evaluar quien completó un recorrido de la ruta o registró su paso por el lugar.\nORA-06512: en \"RUTAS.TRG_EVALUACION_RR08_RR09\", línea 8")
+    c, token = cliente("visitante")
+    t = c.post("/evaluaciones/publicar", data=dict(DATOS_EVAL, csrf=token), follow_redirects=True).get_data(as_text=True)
+    assert "RR-08" in t and "ORA-" not in t.split("RR-08")[0][-200:] or "RR-08" in t
+    assert "ORA-06512" not in t, "no debe mostrarse la traza de Oracle"
+    assert "RES-0049" not in t
+
+
+@prueba("CRUD-04: validación de forma antes de llegar a la base")
+def _():
+    c, token = cliente("visitante")
+    casos = [(dict(DATOS_EVAL, calificacion="6"), "de 1 a 5"), (dict(DATOS_EVAL, calificacion=""), "calificación"),
+             (dict(DATOS_EVAL, seguridad="0"), "de 1 a 5"), (dict(DATOS_EVAL, opinion="   "), "opinión"),
+             (dict(DATOS_EVAL, opinion="x" * 1001), "1000"), (dict(DATOS_EVAL, tipo_documento="licencia"), "tipo de documento"),
+             (dict(DATOS_EVAL, numero_documento=""), "número de documento"), (dict(DATOS_EVAL, objeto="abc"), "ruta o el hito")]
+    for datos, texto in casos:
+        LOG.clear()
+        t = c.post("/evaluaciones/publicar", data=dict(datos, csrf=token), follow_redirects=True).get_data(as_text=True)
+        assert texto in t, (datos, texto)
+        assert not [s for s in sqls() if "INSERT" in s], f"no debe insertar: {datos}"
+
+
+@prueba("CRUD-04: un documento que no corresponde a un visitante registrado se informa sin insertar")
+def _():
+    VISITANTE_EXISTE["si"] = False
+    try:
+        c, token = cliente("visitante")
+        t = c.post("/evaluaciones/publicar", data=dict(DATOS_EVAL, csrf=token), follow_redirects=True).get_data(as_text=True)
+        assert "no corresponde a un visitante registrado" in t
+        assert not [s for s in sqls() if "INSERT" in s]
+    finally:
+        VISITANTE_EXISTE["si"] = True
+
+
+@prueba("CRUD-04: sin CSRF no se publica; institución y ente no pueden publicar; no existen editar ni eliminar")
+def _():
+    c, token = cliente("visitante")
+    assert c.post("/evaluaciones/publicar", data=DATOS_EVAL).status_code == 400
+    for rol in ("institucion", "ente", "administrador"):
+        c, token = cliente(rol)
+        LOG.clear()
+        assert c.post("/evaluaciones/publicar", data=dict(DATOS_EVAL, csrf=token)).status_code == 302, rol
+        assert not [x for x in sqls() if "INSERT" in x], f"{rol} no debe llegar a insertar"
+    reglas = {r.rule for r in app.url_map.iter_rules()}
+    assert not [r for r in reglas if r.startswith("/evaluaciones") and any(x in r for x in ("editar", "eliminar", "borrar"))]
+    assert "UPDATE evaluacion" not in open(Path(consultas.__file__), encoding="utf-8").read()
+    assert "DELETE FROM evaluacion" not in open(Path(consultas.__file__), encoding="utf-8").read()
+
+
+@prueba("F-04: «mis evaluaciones» consulta por documento y muestra ruta y hito con su marca")
+def _():
+    c, _t = cliente("visitante")
+    t = c.get("/evaluaciones/mias", query_string={"tipo_documento": "cédula", "numero_documento": "V-28456123"}).get_data(as_text=True)
+    assert "Ana María Pérez" in t and "Casco Histórico" in t and "Plaza Bolívar" in t
+    assert "verificada" in t and "sin verificar" in t and "Mi opinión &lt;b&gt;x&lt;/b&gt;" in t
+    sql, binds = buscar("LEFT JOIN ruta r")
+    assert binds == dict(tipo="cédula", numero="V-28456123")
+    c2, _t2 = cliente("visitante")                      # sesión nueva: sin documento no consulta nada
+    t0 = c2.get("/evaluaciones/mias").get_data(as_text=True)
+    assert "Consultar" in t0 and "Ana María" not in t0
+
+
+@prueba("F-04: «mis evaluaciones» con un documento desconocido lo informa; institución no accede")
+def _():
+    VISITANTE_EXISTE["si"] = False
+    try:
+        c, _t = cliente("visitante")
+        t = c.get("/evaluaciones/mias", query_string={"tipo_documento": "cédula", "numero_documento": "V-1"}).get_data(as_text=True)
+        assert "no corresponde a un visitante registrado" in t
+    finally:
+        VISITANTE_EXISTE["si"] = True
+    c, _t = cliente("institucion")
+    assert c.get("/evaluaciones/mias").status_code == 302
+
+
+@prueba("F-04: el documento usado se recuerda en la sesión para el siguiente formulario")
+def _():
+    c, token = cliente("visitante")
+    c.post("/evaluaciones/publicar", data=dict(DATOS_EVAL, csrf=token))
+    t = c.get("/evaluaciones", query_string={"ruta": "501"}).get_data(as_text=True)
+    assert 'value="V-28456123"' in t
+
+
+@prueba("F-04: el SQL de evaluaciones usa variables de enlace y la columna de orden sale de una lista fija")
+def _():
+    c, token = cliente("visitante")
+    c.get("/evaluaciones", query_string={"ruta": "501' OR 1=1 --", "orden": "x"})
+    c.get("/evaluaciones", query_string={"ruta": "501", "pagina": "-5", "tamano": "9999"})
+    c.post("/evaluaciones/publicar", data=dict(DATOS_EVAL, opinion="'; DROP TABLE evaluacion; --", csrf=token))
+    for sql in sqls():
+        assert "DROP" not in sql and "OR 1=1" not in sql
+    sql, binds = buscar("INSERT INTO evaluacion")
+    assert binds["opinion"] == "'; DROP TABLE evaluacion; --"
+    sql, binds = buscar("OFFSET :desde")
+    assert binds["desde"] >= 0 and binds["cuantas"] in config_tamanos()
+
+
+
 @prueba("Sintaxis SQL de todas las consultas ejecutadas (sqlglot, dialecto Oracle)")
 def _():
     try:
@@ -1122,6 +1378,7 @@ def _():
         return
     # Ejecuta los caminos que generan SQL y revisa lo capturado.
     LOG.clear()
+    cv, tv = cliente("visitante")                       # F-04 (se crea primero: cliente() limpia el registro)
     c, token = cliente("institucion")
     c.get("/hitos", query_string={"q": "a", "estado": "x", "categoria": "y", "estado_op": "disponible",
                                   "acceso": "1", "proximos": "1", "orden": "calificacion", "dir": "desc"})
@@ -1140,13 +1397,17 @@ def _():
     c.post("/ra/nuevo", data=dict(DATOS_ANCLAJE, hito=claveh, csrf=token))
     c.post("/ra/editar", data=dict(K, lat="10.5", lon="-66.9", alt="1", **DATOS_ANCLAJE, csrf=token))
     c.post("/ra/eliminar", data=dict(K, lat="10.5", lon="-66.9", alt="1", csrf=token))
+    cv.get("/evaluaciones", query_string={"ruta": "501", "orden": "calificacion", "dir": "asc", "verificadas": "1"})
+    cv.get("/evaluaciones", query_string={"ruta": "501"})
+    cv.get("/evaluaciones/mias", query_string={"tipo_documento": "cédula", "numero_documento": "V-28456123"})
+    cv.post("/evaluaciones/publicar", data=dict(DATOS_EVAL, csrf=tv))
     revisadas = 0
     for sql in set(sqls()):
         if sql.lstrip().upper().startswith("BEGIN"):
             continue
         sqlglot.parse_one(sql, read="oracle")
         revisadas += 1
-    assert revisadas >= 15, f"solo {revisadas} sentencias revisadas"
+    assert revisadas >= 20, f"solo {revisadas} sentencias revisadas"
 
 
 # ------------------------------------------------------------------ resumen

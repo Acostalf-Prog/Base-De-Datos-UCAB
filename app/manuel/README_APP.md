@@ -1,4 +1,4 @@
-# Módulo web del Bloque 1 · F-01 «Ficha integral de hitos», F-05 «Consulta de realidad aumentada» y F-08 «Observatorio territorial»
+# Módulo web del Bloque 1 · F-01 «Ficha integral de hitos», F-04 «Recomendaciones y calidad de una ruta», F-05 «Consulta de realidad aumentada» y F-08 «Observatorio territorial»
 Autoría: Manuel Enrique De Ponte · RutasVenezuela · Sistemas de Bases de Datos (INFO-02012), UCAB.
 
 ## Qué incluye
@@ -12,6 +12,8 @@ Autoría: Manuel Enrique De Ponte · RutasVenezuela · Sistemas de Bases de Dato
 | **F-05 · M-05** Visor de realidad aumentada (RC-05): parámetros latitud, longitud y elevación; tabla de hitos cercanos (distancia, recurso 3D, escala, radio), tabla de orientación (altitud, azimut, inclinación, rotación), vista de cámara y acceso a la ficha del hito | `/ra/cercanos?lat=&lon=&elev=` | todos |
 | F-05 en JSON para el visor del teléfono (hasta 200 resultados, por cercanía) | `/ra/cercanos.json?lat=&lon=&elev=` | todos |
 | **CRUD-05** Nuevo, editar y eliminar anclaje | `/ra/nuevo`, `/ra/editar`, `/ra/eliminar` (también desde la ficha del hito) | institución |
+| **F-04 · M-04** Evaluaciones y calidad de una ruta (RC-04): parámetro Ruta; tres indicadores (calificación promedio, seguridad percibida promedio, evaluaciones verificadas sobre el total) y tabla (fecha, visitante, calificación, seguridad, opinión, verificada) con orden dinámico, paginación y filtro de verificadas; sin ruta elegida, tablero de calidad de todas las rutas con las de promedio inferior a 3 destacadas | `/evaluaciones?ruta=` | visitante, institución y ente |
+| **CRUD-04** Publicar una evaluación (panel bajo la tabla) y «Mis evaluaciones». No existen editar ni eliminar: se conservan las verificadas | `/evaluaciones/publicar`, `/evaluaciones/mias` | publicar: visitante; «mis evaluaciones»: visitante |
 | **F-08 · M-08** Observatorio territorial (RC-08): parámetros estado, municipio, parroquia y categoría opcional; cuatro indicadores y tres tablas (hitos por categoría y estado operativo, brechas de oferta, incidencias activas por severidad) y, desplegable, el detalle de hitos con su institución responsable | `/observatorio?estado=&municipio=&parroquia=&categoria=` | administrador, institución y ente |
 | **CRUD-08** Estados, municipios y parroquias: crear, ver, cambiar nombre y eliminar | `/observatorio/territorio` | administrador |
 | **CRUD-08** Categorías: crear, ver, cambiar nombre y eliminar | `/observatorio/categorias` | administrador |
@@ -34,11 +36,20 @@ Tomados de la Entrega 1 (RC-08, M-08, CRUD-03 y RR-21):
 * **Brechas de oferta.** Categoría sin rutas del territorio («Sin rutas»), o sin hitos ni rutas («Sin hitos ni rutas»). RC-08 menciona también «sin hitos»: una categoría con rutas pero sin hitos se rotula «Sin hitos».
 * **Categoría opcional.** Limita los hitos, las rutas y las incidencias a esa categoría; la tabla de brechas compara esa categoría con el territorio completo.
 
+### Criterios de las evaluaciones (F-04)
+Tomados de la Entrega 1 (RC-04, M-04, CRUD-04, RR-07, RR-08 y RR-09):
+* **La base de datos impone las reglas, no la aplicación.** El trigger `TRG_EVALUACION_RR08_RR09` (script `91_manuel_rr08_rr09.sql`) rechaza con `ORA-20008` la evaluación de quien no completó un recorrido de la ruta ni registró su paso por uno de sus hitos (RR-08), y de quien evalúa un hito sin haber registrado su paso (RR-08).
+* **La marca de verificación se deriva (RR-09).** La aplicación no la envía: el trigger la fija en 1 si el visitante completó un recorrido que corresponde al objeto evaluado (la ruta, o un paso por el hito dentro de un recorrido completado) y en 0 si solo hay registro de paso. Aunque alguien intente imponerla, Oracle la sobrescribe.
+* **Solo crear y leer (CRUD-04).** No hay pantallas ni sentencias de actualización o borrado; además `ROL_VISITANTE` solo tiene `SELECT` e `INSERT` sobre `EVALUACION`.
+* **Identidad del visitante.** La aplicación aún no tiene inicio de sesión (Alonso): el documento se escribe en el formulario, se valida contra `VISITANTE` (clave foránea) y se recuerda en la sesión. Cuando exista el login, bastará leerlo de `session`. En el listado público solo se muestra el primer nombre y la inicial del apellido.
+* **Ruta de baja valoración.** Se destaca si el promedio de calificación o de seguridad es inferior a 3 sobre 5 (umbral `UMBRAL_VALORACION_BAJA`, ajustable): es el insumo con el que la institución detecta rutas mal valoradas.
+* **Código de reseña.** Correlativo `RES-0001`, `RES-0002`…; la fecha de emisión es la del servidor.
+
 ### CRUD-08: por qué solo se cambia el nombre de lo que no tiene dependientes
 Los nombres son parte de la clave primaria de la que cuelgan los demás registros (hitos, rutas, vías) y Oracle no actualiza claves en cascada. Por eso «eliminar solo si no tiene dependientes» (Entrega 1) se aplica también al cambio de nombre. La aplicación lo comprueba antes y explica cuántos dependientes hay; la clave foránea de Oracle lo vuelve a exigir (ORA-02292). Las altas ignoran mayúsculas y tildes para evitar duplicados («Sucre» y «SUCRE»), y no admiten los caracteres `| ~ < > " \`, que otros módulos usan como separadores.
 
 ## Requisitos
-1. Contenedor `oracle-rutas` encendido, con los scripts 01, 04, 05 y 06 ejecutados (el 06 crea también la cuenta `APP_ADMINISTRADOR` de F-08).
+1. Contenedor `oracle-rutas` encendido, con los scripts 01, 04, 05, **05d y 91** (F-04) y 06 ejecutados (el 06 crea también la cuenta `APP_ADMINISTRADOR` de F-08). El 05d va después de los datos de Pablo y el 91 al final (el orden de ejecución está en la nota de integración de F-04).
 2. Python 3.11 o superior.
 
 ## Ejecución (Windows PowerShell)
@@ -70,6 +81,8 @@ Abrir http://127.0.0.1:5000. Para detener el servidor: Ctrl + C.
 4. Dependencia de Pablo: las columnas de `RUTA` (`nombre_ruta`, `duracion_estimada`, `nivel_dificultad`) y de `COMPONE` (`id_punto_de_ruta`, `orden`) tal como figuran en el esquema relacional; y que los roles reciban `SELECT` sobre ellas.
 
 ## Pruebas
-`python tests/prueba_f01.py` (no necesita Oracle): rutas, permisos por rol, CSRF, listas blancas, mensajes de error, firma de `PKG_HITO`, validación de entradas y contraste numérico de la fórmula de distancia (F-05), y permisos, validaciones y borrado sin dependientes (F-08).
+`python tests/prueba_f01.py` (no necesita Oracle): rutas, permisos por rol, CSRF, listas blancas, mensajes de error, firma de `PKG_HITO`, validación de entradas y contraste numérico de la fórmula de distancia (F-05), y permisos, validaciones y borrado sin dependientes (F-08), y lectura, publicación, paginación, orden y permisos de las evaluaciones (F-04).
+`10_manuel_f04_evaluaciones.sql` (en Oracle): comprueba el trigger de RR-08/RR-09, los promedios del reporte y los privilegios por rol.
+`python tests/prueba_f04_sql.py` (no necesita Oracle): ejecuta, en SQLite, las consultas reales de `FN_RESPALDO_EVALUACION` (script 91) sobre los datos de los scripts 05b, 05 de Pablo y 05d, y comprueba RR-08 y RR-09 para las 42 evaluaciones de hitos y las 6 de rutas, más los promedios del reporte.
 `python tests/prueba_f08_sql.py` (no necesita Oracle; requiere `sqlglot`): ejecuta las consultas del observatorio, traducidas a SQLite, sobre un escenario armado a mano y contrasta cada resultado con valores calculados de forma independiente.
 `python tests/generar_09_f08.py`: regenera `db/manuel/09_manuel_f08_observatorio.sql` (datos de demostración y verificación en Oracle) a partir de las mismas consultas de la aplicación.

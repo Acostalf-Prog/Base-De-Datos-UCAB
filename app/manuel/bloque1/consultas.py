@@ -825,3 +825,134 @@ def eliminar_catalogo(rol, nivel, clave):
     llaves = " AND ".join(f"x.{c} = :c{i}" for i, c in enumerate(spec["cols"]))
     return db.ejecutar(rol, [(f"DELETE FROM {spec['tabla']} x WHERE {llaves}",
                               {f"c{i}": v for i, v in enumerate(clave)})])[0]
+
+
+# ---------------------------------------------------------------- F-04 · evaluaciones de una ruta
+# CRUD-04 (crear y leer; la evaluación no se actualiza ni se borra) · RC-04 · M-04.
+# Las reglas RR-08 (solo evalúa quien hizo un recorrido o registró su paso) y RR-09 (la marca de
+# verificación se deriva del recorrido) las impone la base con TRG_EVALUACION_RR08_RR09 (script 91):
+# la aplicación NO envía la marca de verificación, la calcula Oracle.
+
+TIPOS_DOCUMENTO = ("cédula", "pasaporte")
+UMBRAL_VALORACION_BAJA = 3          # promedio (calificación o seguridad) por debajo del cual se marca la ruta
+ORDEN_EVALUACION = {                # lista blanca de columnas de orden (nunca viene del usuario tal cual)
+    "fecha":        "e.fecha_emision",
+    "calificacion": "e.calificacion",
+    "seguridad":    "e.seguridad_percibida",
+    "verificada":   "e.marca_verificacion",
+}
+ORDEN_EVALUACION_DEFECTO = "fecha"
+
+# Visitante como lo ve el público: primer nombre e inicial del apellido (no se expone el documento).
+_VISITANTE_PUBLICO = ("SUBSTR(v.nombres, 1, INSTR(v.nombres || ' ', ' ') - 1) || ' ' "
+                      "|| SUBSTR(v.apellidos, 1, 1) || '.'")
+
+
+def rutas_con_valoracion(rol):
+    """Todas las rutas con su valoración global; sirve de selector y de tablero de calidad."""
+    return db.consultar(
+        rol,
+        """SELECT r.id_objeto_evaluable AS id_objeto, r.nombre_estado, r.nombre_municipio, r.nombre_ruta,
+                  COUNT(e.codigo_resena) AS n,
+                  ROUND(AVG(e.calificacion), 2) AS promedio,
+                  ROUND(AVG(e.seguridad_percibida), 2) AS seguridad,
+                  NVL(SUM(e.marca_verificacion), 0) AS verificadas
+             FROM ruta r
+             LEFT JOIN evaluacion e ON e.id_objeto_evaluable = r.id_objeto_evaluable
+            WHERE r.id_objeto_evaluable IS NOT NULL
+            GROUP BY r.id_objeto_evaluable, r.nombre_estado, r.nombre_municipio, r.nombre_ruta
+            ORDER BY r.nombre_estado, r.nombre_municipio, r.nombre_ruta""")
+
+
+def ruta_por_objeto(rol, id_objeto):
+    return db.consultar_una(
+        rol,
+        """SELECT r.nombre_estado, r.nombre_municipio, r.nombre_ruta, r.duracion_estimada, r.nivel_dificultad
+             FROM ruta r WHERE r.id_objeto_evaluable = :id""", {"id": id_objeto})
+
+
+def indicadores_evaluacion(rol, id_objeto):
+    """Calificación y seguridad promedio y evaluaciones verificadas sobre el total (M-04)."""
+    return db.consultar_una(
+        rol,
+        """SELECT COUNT(*) AS n,
+                  ROUND(AVG(calificacion), 2) AS promedio,
+                  ROUND(AVG(seguridad_percibida), 2) AS seguridad,
+                  NVL(SUM(marca_verificacion), 0) AS verificadas,
+                  ROUND(AVG(CASE WHEN marca_verificacion = 1 THEN calificacion END), 2) AS promedio_verif,
+                  ROUND(AVG(CASE WHEN marca_verificacion = 1 THEN seguridad_percibida END), 2) AS seguridad_verif
+             FROM evaluacion WHERE id_objeto_evaluable = :id""", {"id": id_objeto})
+
+
+def listar_evaluaciones(rol, id_objeto, orden, direccion, solo_verificadas, pagina, tamano):
+    """Evaluaciones de un objeto con paginado, orden dinámico y filtro. Devuelve (filas, total, pagina)."""
+    columna = ORDEN_EVALUACION.get(orden, ORDEN_EVALUACION[ORDEN_EVALUACION_DEFECTO])
+    sentido = "ASC" if direccion == "asc" else "DESC"
+    filtro = " AND e.marca_verificacion = 1" if solo_verificadas else ""
+    total = db.consultar_una(
+        rol, f"SELECT COUNT(*) AS total FROM evaluacion e WHERE e.id_objeto_evaluable = :id{filtro}",
+        {"id": id_objeto})["total"]
+    paginas = max(1, -(-total // tamano))
+    pagina = min(max(1, pagina), paginas)
+    filas = db.consultar(
+        rol,
+        f"""SELECT e.codigo_resena, e.fecha_emision, e.calificacion, e.seguridad_percibida, e.opinion,
+                   e.marca_verificacion, {_VISITANTE_PUBLICO} AS visitante
+              FROM evaluacion e
+              JOIN visitante v ON v.tipo_documento = e.tipo_documento AND v.numero_documento = e.numero_documento
+             WHERE e.id_objeto_evaluable = :id{filtro}
+             ORDER BY {columna} {sentido}, e.codigo_resena
+            OFFSET :desde ROWS FETCH NEXT :cuantas ROWS ONLY""",
+        {"id": id_objeto, "desde": (pagina - 1) * tamano, "cuantas": tamano})
+    return filas, total, pagina
+
+
+def visitante_por_documento(rol, tipo, numero):
+    return db.consultar_una(
+        rol,
+        """SELECT nombres, apellidos FROM visitante
+            WHERE tipo_documento = :tipo AND numero_documento = :numero""",
+        {"tipo": tipo, "numero": numero})
+
+
+def mis_evaluaciones(rol, tipo, numero):
+    """Evaluaciones emitidas por un visitante, sobre rutas o sobre hitos."""
+    return db.consultar(
+        rol,
+        """SELECT e.codigo_resena, e.fecha_emision, e.calificacion, e.seguridad_percibida, e.opinion,
+                  e.marca_verificacion,
+                  CASE WHEN r.nombre_ruta IS NOT NULL THEN CAST('ruta' AS VARCHAR2(10))
+                       ELSE CAST('hito' AS VARCHAR2(10)) END AS tipo,
+                  NVL(r.nombre_ruta, h.nombre_hito) AS objeto,
+                  NVL(r.nombre_municipio, h.nombre_municipio) AS municipio
+             FROM evaluacion e
+             LEFT JOIN ruta r ON r.id_objeto_evaluable = e.id_objeto_evaluable
+             LEFT JOIN hito h ON h.id_objeto_evaluable = e.id_objeto_evaluable
+            WHERE e.tipo_documento = :tipo AND e.numero_documento = :numero
+            ORDER BY e.fecha_emision DESC, e.codigo_resena DESC""",
+        {"tipo": tipo, "numero": numero})
+
+
+def crear_evaluacion(rol, id_objeto, tipo, numero, calificacion, seguridad, opinion):
+    """
+    CRUD-04 · publicar una evaluación. El código de reseña es correlativo (RES-0001, RES-0002…) y la
+    fecha de emisión es la del servidor. La marca de verificación se envía en 0 solo para cumplir
+    el NOT NULL: TRG_EVALUACION_RR08_RR09 la reemplaza por el valor que corresponde (RR-09) y
+    rechaza la evaluación si no hay recorrido ni paso que la respalde (RR-08).
+    """
+    sql = """INSERT INTO evaluacion (codigo_resena, fecha_emision, opinion, marca_verificacion,
+                                     calificacion, seguridad_percibida, tipo_documento,
+                                     numero_documento, id_objeto_evaluable)
+             SELECT 'RES-' || LPAD(NVL(MAX(CASE WHEN REGEXP_LIKE(codigo_resena, '^RES-[0-9]+$')
+                                                THEN TO_NUMBER(SUBSTR(codigo_resena, 5)) END), 0) + 1, 4, '0'),
+                    TRUNC(SYSDATE), :opinion, 0, :calificacion, :seguridad, :tipo, :numero, :id_objeto
+               FROM evaluacion"""
+    binds = {"opinion": opinion, "calificacion": calificacion, "seguridad": seguridad,
+             "tipo": tipo, "numero": numero, "id_objeto": id_objeto}
+    db.ejecutar(rol, [(sql, binds)])
+    return db.consultar_una(
+        rol,
+        """SELECT codigo_resena, marca_verificacion FROM evaluacion
+            WHERE tipo_documento = :tipo AND numero_documento = :numero AND id_objeto_evaluable = :id_objeto
+            ORDER BY fecha_emision DESC, codigo_resena DESC FETCH FIRST 1 ROWS ONLY""",
+        {"tipo": tipo, "numero": numero, "id_objeto": id_objeto})

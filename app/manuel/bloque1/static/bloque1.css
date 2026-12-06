@@ -145,3 +145,10 @@ details.renombrar summary{list-style:none;display:inline-block}
 details.renombrar[open]{padding-bottom:.3rem}
 .panel.sep{margin-top:1rem}
 .tabla tbody tr.fila-sel{background:#e3eef2}
+
+/* F-04 · evaluaciones de una ruta (M-04) */
+.indicadores.tres-ind{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:700px){.indicadores.tres-ind{grid-template-columns:1fr}}
+.estrellas{color:#c98a00;letter-spacing:.05em;white-space:nowrap}
+.aviso-calidad{background:var(--alerta-f);color:var(--alerta-t);border:1px solid #f0c9a8;border-radius:var(--radio);padding:.5rem .8rem;margin:0 0 1rem}
+.formulario textarea{font:inherit;padding:.4rem .5rem;border:1px solid var(--linea);border-radius:6px;resize:vertical}
