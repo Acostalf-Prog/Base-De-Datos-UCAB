@@ -74,6 +74,9 @@ def mensaje_amigable(exc):
     if codigo in (1017,):
         return ("Oracle rechazó el usuario o la clave de la cuenta de la aplicación. "
                 "Revise RUTAS_CLAVE_APP y que el script 06 se haya ejecutado.", "conexion")
+    if completo.startswith(("DPY-4005", "DPY-4024")):
+        return ("La base de datos tardó demasiado en responder. Intente de nuevo en unos segundos; "
+                "si se repite, verifique que Oracle no esté saturado.", "conexion")
     if (codigo is not None and 12000 <= codigo < 13000) or completo.startswith(("DPY-6", "DPY-4011")):
         return ("No se pudo conectar con Oracle. Verifique que Docker Desktop esté abierto y "
                 "que el contenedor «oracle-rutas» esté en marcha (docker start oracle-rutas).", "conexion")

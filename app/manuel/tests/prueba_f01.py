@@ -495,6 +495,21 @@ def _():
     assert tipo == "conexion"
     t, tipo = errores.mensaje_amigable(error_oracle(6550, "PLS-00201: identifier 'PKG_HITO' must be declared"))
     assert tipo == "permiso"
+    t, tipo = errores.mensaje_amigable(error_oracle(0, "DPY-4005: timed out waiting for the pool to become available", "DPY"))
+    assert tipo == "conexion" and "tardó demasiado" in t
+    t, tipo = errores.mensaje_amigable(error_oracle(0, "DPY-4024: call timeout of 15000 ms exceeded", "DPY"))
+    assert tipo == "conexion" and "tardó demasiado" in t
+
+
+@prueba("Integración: el módulo no pisa nombres globales de otros módulos")
+def _():
+    app = run_manuel.crear_app()
+    assert "num" not in app.jinja_env.filters and "fecha" not in app.jinja_env.filters
+    assert "coord" not in app.jinja_env.filters
+    assert {"b1_num", "b1_fecha", "b1_coord"} <= set(app.jinja_env.filters)
+    assert not app.template_context_processors[None][1:], "contexto registrado a nivel de toda la aplicación"
+    for f in (RAIZ / "bloque1" / "templates" / "bloque1").glob("*.html"):
+        assert not re.search(r"\|(num|fecha|coord)\b", f.read_text(encoding="utf-8")), f.name
 
 
 # ------------------------------------------------------------------ firma de PKG_HITO (script 04)

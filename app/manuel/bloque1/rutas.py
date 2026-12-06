@@ -31,7 +31,7 @@ FILTROS = ("q", "estado", "categoria", "estado_op", "acceso", "proximos")
 
 # ---------------------------------------------------------------- plantillas
 
-@bp.app_context_processor
+@bp.context_processor            # solo para las plantillas de este módulo (no pisa a otros)
 def contexto():
     def url_con(**cambios):
         args = request.args.to_dict()
@@ -51,17 +51,17 @@ def contexto():
     )
 
 
-@bp.app_template_filter("fecha")
+@bp.app_template_filter("b1_fecha")
 def filtro_fecha(valor):
     return valor.strftime("%d/%m/%Y") if valor else "—"
 
 
-@bp.app_template_filter("coord")
+@bp.app_template_filter("b1_coord")
 def filtro_coord(valor):
     return f"{float(valor):.6f}" if valor is not None else "—"
 
 
-@bp.app_template_filter("num")
+@bp.app_template_filter("b1_num")
 def filtro_num(valor):
     if valor is None:
         return "—"

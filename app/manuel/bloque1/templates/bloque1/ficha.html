@@ -48,12 +48,12 @@
       <dt>Estado</dt><dd>{{ hito.nombre_estado }}</dd>
       <dt>Municipio</dt><dd>{{ hito.nombre_municipio }}</dd>
       <dt>Parroquia</dt><dd>{{ hito.nombre_parroquia }}</dd>
-      <dt>Latitud</dt><dd>{{ hito.latitud|coord }}</dd>
-      <dt>Longitud</dt><dd>{{ hito.longitud|coord }}</dd>
-      <dt>Elevación</dt><dd>{{ hito.elevacion|num }} m s. n. m.</dd>
+      <dt>Latitud</dt><dd>{{ hito.latitud|b1_coord }}</dd>
+      <dt>Longitud</dt><dd>{{ hito.longitud|b1_coord }}</dd>
+      <dt>Elevación</dt><dd>{{ hito.elevacion|b1_num }} m s. n. m.</dd>
     </dl>
     <p><a class="enlace-externo" target="_blank" rel="noopener"
-          href="https://www.openstreetmap.org/?mlat={{ hito.latitud|coord }}&amp;mlon={{ hito.longitud|coord }}#map=17/{{ hito.latitud|coord }}/{{ hito.longitud|coord }}">Ver en el mapa ↗</a></p>
+          href="https://www.openstreetmap.org/?mlat={{ hito.latitud|b1_coord }}&amp;mlon={{ hito.longitud|b1_coord }}#map=17/{{ hito.latitud|b1_coord }}/{{ hito.longitud|b1_coord }}">Ver en el mapa ↗</a></p>
   </section>
 
   <section class="panel">
@@ -86,7 +86,7 @@
       <thead><tr><th>Evento</th><th>Inicio</th><th>Fin</th><th>Situación</th>{% if rol == 'institucion' %}<th></th>{% endif %}</tr></thead>
       <tbody>
       {% for ev in eventos %}
-        <tr><td>{{ ev.nombre_evento }}</td><td>{{ ev.fecha_inicio|fecha }}</td><td>{{ ev.fecha_fin|fecha }}</td>
+        <tr><td>{{ ev.nombre_evento }}</td><td>{{ ev.fecha_inicio|b1_fecha }}</td><td>{{ ev.fecha_fin|b1_fecha }}</td>
             <td><span class="insignia {{ {'en curso': 'bien', 'próximo': 'aviso', 'finalizado': 'neutra'}[ev.situacion] }}">{{ ev.situacion }}</span></td>
             {% if rol == 'institucion' %}<td class="der">
               <form method="post" action="{{ url_for('bloque1.accion', nombre='evento-eliminar') }}" onsubmit="return confirm('¿Eliminar este evento?')">
@@ -104,11 +104,11 @@
     {% if anclaje %}
       <dl class="datos">
         <dt>Recurso 3D</dt><dd class="corto">{{ anclaje.identificador_recurso_3d }}</dd>
-        <dt>Posición</dt><dd>{{ anclaje.latitud|coord }}, {{ anclaje.longitud|coord }}</dd>
-        <dt>Altitud sobre el suelo</dt><dd>{{ anclaje.altitud_sobre_suelo|num }} m</dd>
-        <dt>Azimut / inclinación / rotación</dt><dd>{{ anclaje.azimut|num }}° / {{ anclaje.inclinacion|num }}° / {{ anclaje.rotacion|num }}°</dd>
-        <dt>Radio de activación</dt><dd>{{ anclaje.radio_activacion_m|num }} m</dd>
-        <dt>Escala</dt><dd>{{ anclaje.escala|num }}</dd>
+        <dt>Posición</dt><dd>{{ anclaje.latitud|b1_coord }}, {{ anclaje.longitud|b1_coord }}</dd>
+        <dt>Altitud sobre el suelo</dt><dd>{{ anclaje.altitud_sobre_suelo|b1_num }} m</dd>
+        <dt>Azimut / inclinación / rotación</dt><dd>{{ anclaje.azimut|b1_num }}° / {{ anclaje.inclinacion|b1_num }}° / {{ anclaje.rotacion|b1_num }}°</dd>
+        <dt>Radio de activación</dt><dd>{{ anclaje.radio_activacion_m|b1_num }} m</dd>
+        <dt>Escala</dt><dd>{{ anclaje.escala|b1_num }}</dd>
       </dl>
     {% else %}
       <p class="menor">Este hito aún no tiene un anclaje de realidad aumentada.</p>
@@ -133,8 +133,8 @@
     {% if evaluaciones and evaluaciones.resumen.n %}
       {% set r = evaluaciones.resumen %}
       <div class="resumen-eval">
-        <div class="cifra"><strong>{{ r.promedio|num }}</strong><span>calificación promedio (1–5)</span></div>
-        <div class="cifra"><strong>{{ r.seguridad|num }}</strong><span>seguridad percibida (1–5)</span></div>
+        <div class="cifra"><strong>{{ r.promedio|b1_num }}</strong><span>calificación promedio (1–5)</span></div>
+        <div class="cifra"><strong>{{ r.seguridad|b1_num }}</strong><span>seguridad percibida (1–5)</span></div>
         <div class="cifra"><strong>{{ r.n }}</strong><span>evaluación(es), {{ r.verificadas|int }} verificada(s)</span></div>
         <div class="barras">
           {% for n in (5, 4, 3, 2, 1) %}
@@ -146,7 +146,7 @@
       <h3>Opiniones recientes</h3>
       <ul class="opiniones">
         {% for o in evaluaciones.ultimas %}
-          <li><div class="menor">{{ o.fecha_emision|fecha }} · {{ o.calificacion }}★ · seguridad {{ o.seguridad_percibida }}/5
+          <li><div class="menor">{{ o.fecha_emision|b1_fecha }} · {{ o.calificacion }}★ · seguridad {{ o.seguridad_percibida }}/5
               {% if o.marca_verificacion == 1 %}<span class="insignia bien">verificada</span>{% endif %}</div>
               <p>{{ o.opinion }}</p></li>
         {% endfor %}
@@ -173,9 +173,9 @@
     <form class="formulario" method="post" action="{{ url_for('bloque1.accion', nombre='coordenadas') }}">
       {{ campos_clave() }}
       <h3>Coordenadas y elevación</h3>
-      <label>Latitud <input name="latitud" value="{{ hito.latitud|coord }}" inputmode="decimal"></label>
-      <label>Longitud <input name="longitud" value="{{ hito.longitud|coord }}" inputmode="decimal"></label>
-      <label>Elevación (m) <input name="elevacion" value="{{ hito.elevacion|num }}" inputmode="decimal"></label>
+      <label>Latitud <input name="latitud" value="{{ hito.latitud|b1_coord }}" inputmode="decimal"></label>
+      <label>Longitud <input name="longitud" value="{{ hito.longitud|b1_coord }}" inputmode="decimal"></label>
+      <label>Elevación (m) <input name="elevacion" value="{{ hito.elevacion|b1_num }}" inputmode="decimal"></label>
       <button class="boton" type="submit">Guardar coordenadas</button>
     </form>
 

@@ -106,7 +106,7 @@
       <td>{{ 'Libre' if f.libre_acceso == 1 else 'Con horario' }}</td>
       <td>{{ insignia_estado(f.estado_operativo) }}</td>
       <td class="num">{{ f.n_eventos }}</td>
-      <td class="num">{{ f.calificacion|num if f.calificacion is not none else '—' }}</td>
+      <td class="num">{{ f.calificacion|b1_num if f.calificacion is not none else '—' }}</td>
     </tr>
   {% else %}
     <tr><td colspan="8" class="vacio">No hay hitos para mostrar. Pruebe con otros criterios de búsqueda.</td></tr>

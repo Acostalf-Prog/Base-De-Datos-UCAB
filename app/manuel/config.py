@@ -37,6 +37,10 @@ SECRET_KEY = os.environ.get("RUTAS_SECRET_KEY", "clave-de-desarrollo-rutas-2026"
 
 # Tamaños de página permitidos en las tablas.
 TAMANOS_PAGINA = (10, 20, 50)
+
+# Tiempos máximos (milisegundos) para que la aplicación no se quede «pegada».
+TIEMPO_MAX_CONSULTA_MS = 15000      # una consulta que tarde más se corta
+TIEMPO_MAX_ESPERA_POOL_MS = 5000    # espera máxima por una conexión libre del pool
 PAGINA_POR_DEFECTO = 10
 
 # Rectángulo APROXIMADO que contiene a Venezuela (incluye la Isla de Aves y la Guayana Esequiba).

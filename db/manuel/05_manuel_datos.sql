@@ -3,7 +3,8 @@
 -- Script 05 · Datos de prueba del Bloque 1 «Territorio, lugares y realidad aumentada»
 -- Autoría: Manuel Enrique De Ponte
 -- Gestor: Oracle Database Free (23ai) · Esquema de trabajo: RUTAS
--- Ejecutar DESPUÉS de los scripts 01, 04 (y 02, 03, 90 del equipo).
+-- Ejecutar DESPUÉS de los scripts 01, 04 (y 02, 03, 90 del equipo) y de pablo/05_pablo_puntos_hito.sql
+-- (que crea los puntos de ruta 2101-2103 que este script asigna a tres hitos, sección 5.b).
 -- Se ejecuta UNA vez sobre la base recién creada. Para repetirlo, reconstruir la base
 -- completa con run_all.sql (elimina y vuelve a crear todo).
 --
@@ -1648,6 +1649,35 @@ BEGIN
     'Casa Guipuzcoana',
     10.601400, -66.933600, 5, 'clausurado temporalmente', 0,
     'Museo|Monumento histórico|Arquitectura patrimonial', '09:00-15:00');
+END;
+/
+
+-- ---------- 5.b Integración con el Bloque 2: puntos de ruta de los hitos ----------
+-- Pablo reserva los puntos 2101-2103 (pablo/05_pablo_puntos_hito.sql, que run_all.sql ejecuta
+-- ANTES de este script) y su seed del Bloque 2 exige que estén asignados a estos tres hitos.
+-- Los demás hitos no necesitan punto de ruta hasta que una ruta los incluya.
+DECLARE
+  v_filas PLS_INTEGER := 0;
+BEGIN
+  UPDATE hito SET id_punto_de_ruta = 2101
+   WHERE nombre_estado = 'Distrito Capital' AND nombre_municipio = 'Libertador'
+     AND nombre_parroquia = 'Catedral' AND nombre_hito = 'Plaza Bolívar de Caracas';
+  v_filas := v_filas + SQL%ROWCOUNT;
+
+  UPDATE hito SET id_punto_de_ruta = 2102
+   WHERE nombre_estado = 'Distrito Capital' AND nombre_municipio = 'Libertador'
+     AND nombre_parroquia = 'Catedral' AND nombre_hito = 'Catedral de Caracas';
+  v_filas := v_filas + SQL%ROWCOUNT;
+
+  UPDATE hito SET id_punto_de_ruta = 2103
+   WHERE nombre_estado = 'Distrito Capital' AND nombre_municipio = 'Libertador'
+     AND nombre_parroquia = 'Catedral' AND nombre_hito = 'Casa Natal del Libertador';
+  v_filas := v_filas + SQL%ROWCOUNT;
+
+  IF v_filas <> 3 THEN
+    RAISE_APPLICATION_ERROR(-20001,
+      'No se pudieron asignar los puntos 2101-2103 a los hitos. Ejecute antes pablo/05_pablo_puntos_hito.sql.');
+  END IF;
 END;
 /
 

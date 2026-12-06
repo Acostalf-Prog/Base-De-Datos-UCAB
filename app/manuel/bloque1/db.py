@@ -20,6 +20,9 @@ def _preparar_sesion(conexion, _etiqueta):
     """Se ejecuta cada vez que una conexión nueva entra al pool."""
     with conexion.cursor() as cur:
         cur.execute(f"ALTER SESSION SET CURRENT_SCHEMA = {config.ESQUEMA}")
+    # Si una consulta tarda más que esto, Oracle la corta y la aplicación muestra un aviso
+    # en lugar de quedarse «pegada».
+    conexion.call_timeout = getattr(config, "TIEMPO_MAX_CONSULTA_MS", 15000)
 
 
 def _pool(rol):
@@ -34,6 +37,10 @@ def _pool(rol):
             max=4,
             increment=1,
             session_callback=_preparar_sesion,
+            # Si las 4 conexiones están ocupadas, esperar a lo sumo este tiempo y fallar con un
+            # error claro (por defecto esperaría indefinidamente y la página quedaría colgada).
+            getmode=oracledb.POOL_GETMODE_TIMEDWAIT,
+            wait_timeout=getattr(config, "TIEMPO_MAX_ESPERA_POOL_MS", 5000),
         )
     return _pools[rol]
 

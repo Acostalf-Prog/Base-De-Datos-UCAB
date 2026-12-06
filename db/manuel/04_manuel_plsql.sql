@@ -485,12 +485,13 @@ CREATE OR REPLACE PACKAGE BODY pkg_hito AS
     p_municipio IN hito.nombre_municipio%TYPE,
     p_parroquia IN hito.nombre_parroquia%TYPE,
     p_hito      IN hito.nombre_hito%TYPE) IS
-    v_id_obj objeto_evaluable.id_objeto_evaluable%TYPE;
+    v_id_obj   objeto_evaluable.id_objeto_evaluable%TYPE;
+    v_id_punto punto_de_ruta.id_punto_de_ruta%TYPE;
     e_con_dependencias EXCEPTION;
     PRAGMA EXCEPTION_INIT(e_con_dependencias, -2292);   -- ORA-02292: existen registros hijos
   BEGIN
     BEGIN
-      SELECT id_objeto_evaluable INTO v_id_obj
+      SELECT id_objeto_evaluable, id_punto_de_ruta INTO v_id_obj, v_id_punto
         FROM hito
        WHERE nombre_estado = p_estado AND nombre_municipio = p_municipio
          AND nombre_parroquia = p_parroquia AND nombre_hito = p_hito;
@@ -511,6 +512,12 @@ CREATE OR REPLACE PACKAGE BODY pkg_hito AS
      WHERE nombre_estado = p_estado AND nombre_municipio = p_municipio
        AND nombre_parroquia = p_parroquia AND nombre_hito = p_hito;
     DELETE FROM objeto_evaluable WHERE id_objeto_evaluable = v_id_obj;
+    -- Integración con el Bloque 2: el punto de ruta del hito se elimina con él. Si alguna ruta
+    -- (COMPONE) todavía lo incluye, Oracle lo rechaza (ORA-02292) y se informa al usuario,
+    -- en lugar de dejar una ruta con un punto huérfano (RR-12 y RR-40).
+    IF v_id_punto IS NOT NULL THEN
+      DELETE FROM punto_de_ruta WHERE id_punto_de_ruta = v_id_punto;
+    END IF;
   EXCEPTION
     WHEN e_con_dependencias THEN
       g_omitir_reglas := FALSE;
