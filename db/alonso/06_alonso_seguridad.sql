@@ -4,7 +4,7 @@
 -- Autoría: Alonso Enrique Acosta Vera--
 -- =====================================================================
 
-DEFINE CLAVE_DEMO = "Rutas2026_Demo"
+DEFINE CLAVE_DEMO = "Rutas_App_2026"
 
 -- ---------- 1. Roles compartidos y roles propios del Bloque 3 ----------
 CREATE ROLE IF NOT EXISTS rol_visitante;
@@ -146,3 +146,65 @@ BEGIN
   );
 END;
 /
+
+-- Correcciones 2 y 4: revocar acceso transversal y dejar un catálogo sin
+-- información bancaria hasta implementar identidad/autorización por actor.
+
+-- Visitantes: sin acceso directo a accesibilidad ni credenciales.
+REVOKE SELECT, INSERT, UPDATE, DELETE
+  ON rutas.visitante_accesibilidad FROM rol_visitante;
+
+REVOKE SELECT, INSERT
+  ON rutas.credencial_digital FROM rol_visitante;
+
+-- Comercio y guía: sin lectura global de credenciales.
+REVOKE SELECT ON rutas.credencial_digital FROM rol_comercio;
+REVOKE SELECT ON rutas.credencial_digital FROM rol_guia;
+
+-- Comercio: sin DML global sobre comercios, horarios, cercanía y experiencias.
+REVOKE SELECT, INSERT, UPDATE, DELETE
+  ON rutas.comercio_o_aliado FROM rol_comercio;
+
+REVOKE SELECT, INSERT, UPDATE, DELETE
+  ON rutas.comercio_horario_comercial FROM rol_comercio;
+
+REVOKE SELECT, INSERT, UPDATE, DELETE
+  ON rutas.opera_cerca FROM rol_comercio;
+
+REVOKE SELECT, INSERT, UPDATE, DELETE
+  ON rutas.experiencia_promocional FROM rol_comercio;
+
+REVOKE SELECT, INSERT, UPDATE, DELETE
+  ON rutas.incluye FROM rol_comercio;
+
+-- No permitir crear categorías sin una operación autorizada.
+REVOKE SELECT, INSERT ON rutas.objeto_reservable FROM rol_comercio;
+REVOKE SELECT, INSERT ON rutas.validador FROM rol_comercio;
+
+-- Guía: consulta perfiles y experiencias, pero sin DML directo.
+REVOKE INSERT, UPDATE, DELETE ON rutas.guia_o_baquiano FROM rol_guia;
+REVOKE INSERT, UPDATE, DELETE ON rutas.guia_especialidad FROM rol_guia;
+REVOKE INSERT, UPDATE, DELETE ON rutas.guia_idioma FROM rol_guia;
+REVOKE INSERT, UPDATE, DELETE ON rutas.experiencia_promocional FROM rol_guia;
+REVOKE INSERT, UPDATE, DELETE ON rutas.incluye FROM rol_guia;
+
+-- Retirar SELECT a la tabla base que contiene cuenta_bancaria.
+REVOKE SELECT ON rutas.comercio_o_aliado FROM rol_visitante;
+REVOKE SELECT ON rutas.comercio_o_aliado FROM rol_institucion;
+REVOKE SELECT ON rutas.comercio_o_aliado FROM rol_ente_turismo;
+REVOKE SELECT ON rutas.comercio_o_aliado FROM rol_guia;
+
+-- Catálogo público: excluye cuenta_bancaria y solo permite lectura.
+CREATE OR REPLACE VIEW rutas.vw_comercio_publico AS
+SELECT rif_comercio,
+       razon_social,
+       categoria_comercial,
+       permiso_sanitario,
+       aforo
+  FROM rutas.comercio_o_aliado;
+
+GRANT SELECT ON rutas.vw_comercio_publico TO rol_visitante;
+GRANT SELECT ON rutas.vw_comercio_publico TO rol_institucion;
+GRANT SELECT ON rutas.vw_comercio_publico TO rol_ente_turismo;
+GRANT SELECT ON rutas.vw_comercio_publico TO rol_comercio;
+GRANT SELECT ON rutas.vw_comercio_publico TO rol_guia;
