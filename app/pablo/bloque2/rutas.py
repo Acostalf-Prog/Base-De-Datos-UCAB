@@ -19,14 +19,14 @@ FILTROS = ("q", "estado", "municipio", "categoria")
 
 @bp.app_context_processor
 def contexto():
-    def url_con(**cambios):
+    def url_con(endpoint=None, **cambios):
         args = request.args.to_dict()
         for clave, valor in cambios.items():
             if valor is None or valor == "":
                 args.pop(clave, None)
             else:
                 args[clave] = valor
-        return url_for(request.endpoint, **args)
+        return url_for(endpoint or request.endpoint, **args)
     return dict(rol=rol_actual(), etiquetas_rol=config.ETIQUETAS_ROL,
                 csrf_token=token_csrf, url_con=url_con)
 
@@ -164,6 +164,49 @@ def rutas():
         guias=guias, recorridos=recorridos)
 
 
+@bp.route("/reporte/rc-02")
+def reporte_rc02():
+    rol = rol_actual()
+    filtros, orden, direccion = _leer()
+    tamano = _entero(request.args.get("tamano"), config.PAGINA_POR_DEFECTO)
+    if tamano not in config.TAMANOS_PAGINA:
+        tamano = config.PAGINA_POR_DEFECTO
+    pagina = _entero(request.args.get("pagina"), 1)
+    filas, total, pagina = q.listar(
+        rol, filtros, orden, direccion, pagina, tamano)
+    paginas = max(1, -(-total // tamano))
+    k = tuple((request.args.get(c) or "").strip() for c in ("e", "m", "r"))
+    seleccion = q.obtener_ruta(rol, k) if all(k) else None
+    if seleccion is None and filas:
+        k = (
+            filas[0]["nombre_estado"],
+            filas[0]["nombre_municipio"],
+            filas[0]["nombre_ruta"],
+        )
+        seleccion = q.obtener_ruta(rol, k)
+    composicion, guias, recorridos = [], [], []
+    if seleccion:
+        k = (
+            seleccion["nombre_estado"],
+            seleccion["nombre_municipio"],
+            seleccion["nombre_ruta"],
+        )
+        composicion = q.composicion(rol, k)
+        guias = q.guias(rol, k)
+        recorridos = q.recorridos(rol, k)
+    return render_template(
+        "bloque2/reporte_rc02.html", filas=filas, total=total,
+        pagina=pagina, paginas=paginas, ventana=_ventana(pagina, paginas),
+        tamano=tamano, orden=orden, direccion=direccion, filtros=filtros,
+        desde=(pagina - 1) * tamano + 1 if total else 0,
+        hasta=min(pagina * tamano, total),
+        tamanos=config.TAMANOS_PAGINA,
+        estados=q.estados(rol), municipios=q.municipios(rol),
+        categorias=q.categorias(rol), seleccion=seleccion, k=k,
+        composicion=composicion, guias=guias, recorridos=recorridos,
+    )
+
+
 @bp.route("/rutas.csv")
 def rutas_csv():
     filtros, orden, direccion = _leer()
@@ -198,6 +241,7 @@ def ficha():
         composicion=q.composicion(rol_actual(), k),
         vias=q.vias(rol_actual(), k),
         guias=q.guias(rol_actual(), k),
+        guias_disponibles=q.guias_disponibles(rol_actual()),
         recorridos=q.recorridos(rol_actual(), k))
 
 
@@ -225,7 +269,76 @@ def _puntos(form):
     puntos = [p.strip() for p in texto.split("|") if p.strip()]
     if len(puntos) < 2 or any(not p.isdigit() for p in puntos):
         raise ValueError("Los puntos deben ser IDs numericos separados por |.")
+    if len(set(puntos)) != len(puntos):
+        raise ValueError("Un punto no puede repetirse en la composición.")
     return "|".join(puntos)
+
+
+def _punto(form):
+    valor = _texto(form, "id_punto_de_ruta")
+    if not valor.isdigit():
+        raise ValueError("El ID del punto debe ser numérico.")
+    return int(valor)
+
+
+def _sentencia_composicion_fija(k, actuales, deseados):
+    if len(deseados) < 2:
+        raise ValueError("Una ruta debe conservar al menos dos puntos.")
+    if len(set(deseados)) != len(deseados):
+        raise ValueError("Un punto no puede repetirse en la composición.")
+
+    ordenes = {int(punto): orden for orden, punto in enumerate(deseados, 1)}
+    existentes = {
+        int(fila["id_punto_de_ruta"]): int(fila["orden"])
+        for fila in actuales
+    }
+    origen = []
+    for punto, orden_actual in existentes.items():
+        origen.append((
+            punto, ordenes.get(punto, orden_actual),
+            0 if punto in ordenes else 1,
+        ))
+    for punto, orden in ordenes.items():
+        if punto not in existentes:
+            origen.append((punto, orden, 0))
+
+    binds = {"e": k[0], "m": k[1], "r": k[2]}
+    selects = []
+    for i, (punto, orden, quitar) in enumerate(origen):
+        selects.append(
+            f"SELECT :p{i} AS id_punto_de_ruta, :o{i} AS orden, "
+            f":q{i} AS quitar FROM dual"
+        )
+        binds.update({f"p{i}": punto, f"o{i}": orden, f"q{i}": quitar})
+    sql = f"""
+MERGE INTO compone c
+USING ({' UNION ALL '.join(selects)}) src
+   ON (c.nombre_estado=:e AND c.nombre_municipio=:m
+       AND c.nombre_ruta=:r
+       AND c.id_punto_de_ruta=src.id_punto_de_ruta)
+ WHEN MATCHED THEN UPDATE SET c.orden=src.orden
+   DELETE WHERE src.quitar=1
+ WHEN NOT MATCHED THEN INSERT
+   (nombre_estado,nombre_municipio,nombre_ruta,id_punto_de_ruta,orden)
+   VALUES (:e,:m,:r,src.id_punto_de_ruta,src.orden)
+"""
+    return sql, binds
+
+
+def _guardar_composicion(rol, ruta, k, actuales, deseados):
+    if len(deseados) < 2:
+        raise ValueError("Una ruta debe conservar al menos dos puntos.")
+    if len(set(deseados)) != len(deseados):
+        raise ValueError("Un punto no puede repetirse en la composición.")
+    if ruta["tipo"] == "dinamica":
+        sentencia = (
+            "BEGIN pkg_b2_rutas.reemplazar_composicion(:e,:m,:r,:p); END;",
+            {"e": k[0], "m": k[1], "r": k[2],
+             "p": "|".join(str(punto) for punto in deseados)},
+        )
+    else:
+        sentencia = _sentencia_composicion_fija(k, actuales, deseados)
+    q.db.ejecutar(rol, [sentencia])
 
 
 @bp.route("/ruta/nueva", methods=["GET", "POST"])
@@ -244,6 +357,10 @@ def nueva():
             dificultad = _texto(request.form, "dificultad")
             puntos = _puntos(request.form)
             categorias = request.form.getlist("categorias")
+            if not categorias:
+                raise ValueError("Seleccione al menos una categoría.")
+            if tipo not in ("fija", "dinamica"):
+                raise ValueError("Tipo de ruta no válido.")
             if dificultad not in ("baja", "media", "alta"):
                 raise ValueError("La dificultad debe ser baja, media o alta.")
             if tipo == "fija":
@@ -267,10 +384,9 @@ def nueva():
                         "INSERT INTO tematiza (nombre_estado,nombre_municipio,nombre_ruta,nombre_categoria)"
                         " VALUES (:e,:m,:r,:c)",
                         {"e": estado, "m": municipio, "r": nombre, "c": categoria}))
-                sentencias.append((
-                    "BEGIN pkg_b2_integridad.registrar_composicion_ruta("
-                    ":e,:m,:r,:p); END;",
-                    {"e": estado, "m": municipio, "r": nombre, "p": puntos}))
+                sentencias.append(_sentencia_composicion_fija(
+                    (estado, municipio, nombre), [],
+                    [int(p) for p in puntos.split("|")]))
             else:
                 if rol != "visitante":
                     raise ValueError("Solo el visitante puede crear rutas dinamicas.")
@@ -282,6 +398,11 @@ def nueva():
                     {"e": estado, "m": municipio, "r": nombre, "d": duracion,
                      "h": horario, "dif": dificultad, "td": documento,
                      "nd": numero, "p": puntos})]
+                for categoria in categorias:
+                    sentencias.append((
+                        "BEGIN pkg_b2_rutas.agregar_categoria(:e,:m,:r,:c); END;",
+                        {"e": estado, "m": municipio, "r": nombre, "c": categoria},
+                    ))
             q.db.ejecutar(rol, sentencias)
             flash(f"Ruta «{nombre}» creada correctamente.", "ok")
             return redirect(url_for("bloque2.ficha", e=estado, m=municipio, r=nombre))
@@ -306,13 +427,15 @@ def accion(nombre):
         abort(404)
     rol = rol_actual()
     try:
+        ruta = q.obtener_ruta(rol, k)
+        if ruta is None:
+            raise ValueError("La ruta ya no existe.")
         if nombre == "editar":
+            if rol != ("visitante" if ruta["tipo"] == "dinamica" else "ente"):
+                raise ValueError("No tiene permiso para editar esta ruta.")
             duracion = _decimal(request.form, "duracion")
             horario = _texto(request.form, "horario")
             dificultad = _texto(request.form, "dificultad")
-            ruta = q.obtener_ruta(rol, k)
-            if ruta is None:
-                raise ValueError("La ruta ya no existe.")
             if ruta["tipo"] == "dinamica":
                 sentencias = [(
                     "BEGIN pkg_b2_rutas.actualizar_ruta_dinamica("
@@ -331,32 +454,46 @@ def accion(nombre):
             q.db.ejecutar(rol, sentencias)
             flash("Datos de la ruta actualizados.", "ok")
         elif nombre == "composicion":
-            puntos = _puntos(request.form)
-            ruta = q.obtener_ruta(rol, k)
-            if ruta["tipo"] == "dinamica":
-                sentencias = [(
-                    "BEGIN pkg_b2_rutas.reemplazar_composicion(:e,:m,:r,:p); END;",
-                    {"e": k[0], "m": k[1], "r": k[2], "p": puntos})]
-            else:
-                sentencias = []
-                sentencias.append((
-                    "DELETE FROM compone WHERE nombre_estado=:e "
-                    "AND nombre_municipio=:m AND nombre_ruta=:r",
-                    {"e": k[0], "m": k[1], "r": k[2]}))
-                for orden, punto in enumerate(puntos.split("|"), 1):
-                    sentencias.append((
-                        "INSERT INTO compone "
-                        "(nombre_estado,nombre_municipio,nombre_ruta,id_punto_de_ruta,orden)"
-                        " VALUES (:e,:m,:r,:p,:o)",
-                        {"e": k[0], "m": k[1], "r": k[2], "p": int(punto), "o": orden}))
-                sentencias.append((
-                    "BEGIN pkg_b2_integridad.validar_compone(:e,:m,:r); END;",
-                    {"e": k[0], "m": k[1], "r": k[2]}))
-            q.db.ejecutar(rol, sentencias)
+            if rol != ("visitante" if ruta["tipo"] == "dinamica" else "ente"):
+                raise ValueError("No tiene permiso para gestionar esta composición.")
+            puntos = [int(p) for p in _puntos(request.form).split("|")]
+            _guardar_composicion(rol, ruta, k, q.composicion(rol, k), puntos)
             flash("Composicion de la ruta actualizada.", "ok")
+        elif nombre in ("composicion-agregar", "composicion-quitar",
+                        "composicion-reordenar"):
+            if rol != ("visitante" if ruta["tipo"] == "dinamica" else "ente"):
+                raise ValueError("No tiene permiso para gestionar esta composición.")
+            actuales = q.composicion(rol, k)
+            puntos = [int(fila["id_punto_de_ruta"]) for fila in actuales]
+            punto = _punto(request.form)
+            if nombre == "composicion-agregar":
+                if punto in puntos:
+                    raise ValueError("Ese punto ya forma parte de la ruta.")
+                orden = _entero(request.form.get("orden"), len(puntos) + 1)
+                if not 1 <= orden <= len(puntos) + 1:
+                    raise ValueError("El orden debe estar dentro de la composición.")
+                puntos.insert(orden - 1, punto)
+                mensaje = "Punto agregado a la composición."
+            elif nombre == "composicion-quitar":
+                if punto not in puntos:
+                    raise ValueError("Ese punto no forma parte de la ruta.")
+                puntos.remove(punto)
+                mensaje = "Punto retirado de la composición."
+            else:
+                if punto not in puntos:
+                    raise ValueError("Ese punto no forma parte de la ruta.")
+                orden = _entero(request.form.get("orden"), 0)
+                if not 1 <= orden <= len(puntos):
+                    raise ValueError("El orden debe estar dentro de la composición.")
+                puntos.remove(punto)
+                puntos.insert(orden - 1, punto)
+                mensaje = "Orden de la composición actualizado."
+            _guardar_composicion(rol, ruta, k, actuales, puntos)
+            flash(mensaje, "ok")
         elif nombre == "categoria-agregar":
+            if rol != ("visitante" if ruta["tipo"] == "dinamica" else "ente"):
+                raise ValueError("No tiene permiso para gestionar categorías en esta ruta.")
             categoria = _texto(request.form, "categoria")
-            ruta = q.obtener_ruta(rol, k)
             if ruta["tipo"] == "dinamica":
                 sql = "BEGIN pkg_b2_rutas.agregar_categoria(:e,:m,:r,:c); END;"
             else:
@@ -366,17 +503,56 @@ def accion(nombre):
             q.db.ejecutar(rol, [(sql, {"e": k[0], "m": k[1], "r": k[2], "c": categoria})])
             flash("Categoria agregada.", "ok")
         elif nombre == "categoria-quitar":
+            if rol != ("visitante" if ruta["tipo"] == "dinamica" else "ente"):
+                raise ValueError("No tiene permiso para gestionar categorías en esta ruta.")
             categoria = _texto(request.form, "categoria")
-            ruta = q.obtener_ruta(rol, k)
             if ruta["tipo"] == "dinamica":
                 sql = "BEGIN pkg_b2_rutas.quitar_categoria(:e,:m,:r,:c); END;"
             else:
                 sql = ("DELETE FROM tematiza WHERE nombre_estado=:e "
                        "AND nombre_municipio=:m AND nombre_ruta=:r "
                        "AND nombre_categoria=:c")
-            q.db.ejecutar(rol, [(sql, {"e": k[0], "m": k[1], "r": k[2], "c": categoria})])
+            afectadas = q.db.ejecutar(
+                rol, [(sql, {"e": k[0], "m": k[1], "r": k[2], "c": categoria})])
+            if ruta["tipo"] == "fija" and nombre == "categoria-quitar" and not afectadas[0]:
+                raise ValueError("La categoría ya no está asociada a esta ruta.")
             flash("Categoria retirada.", "ok")
+        elif nombre in ("guia-agregar", "guia-quitar"):
+            if rol != ("visitante" if ruta["tipo"] == "dinamica" else "ente"):
+                raise ValueError("No tiene permiso para gestionar guías en esta ruta.")
+            if request.form.get("guia"):
+                partes = _texto(request.form, "guia").split("|", 1)
+                if len(partes) != 2 or not all(partes):
+                    raise ValueError("Seleccione un guía válido.")
+                codigo, rtn = partes
+            else:
+                codigo = _texto(request.form, "codigo_licencia")
+                rtn = _texto(request.form, "rtn")
+            if ruta["tipo"] == "dinamica":
+                procedimiento = (
+                    "agregar_guia" if nombre == "guia-agregar" else "retirar_guia")
+                sql = (
+                    f"BEGIN pkg_b2_rutas.{procedimiento}(:e,:m,:r,:codigo,:rtn); END;")
+            elif nombre == "guia-agregar":
+                sql = (
+                    "INSERT INTO acompana "
+                    "(nombre_estado,nombre_municipio,nombre_ruta,codigo_licencia,rtn) "
+                    "VALUES (:e,:m,:r,:codigo,:rtn)")
+            else:
+                sql = (
+                    "DELETE FROM acompana WHERE nombre_estado=:e "
+                    "AND nombre_municipio=:m AND nombre_ruta=:r "
+                    "AND codigo_licencia=:codigo AND rtn=:rtn")
+            afectadas = q.db.ejecutar(rol, [(
+                sql, {"e": k[0], "m": k[1], "r": k[2],
+                      "codigo": codigo, "rtn": rtn})])
+            if (ruta["tipo"] == "fija" and nombre == "guia-quitar"
+                    and not afectadas[0]):
+                raise ValueError("Ese guía ya no está adscrito a esta ruta.")
+            flash("Adscripción de guía actualizada.", "ok")
         elif nombre == "eliminar":
+            if rol != "visitante" or ruta["tipo"] != "dinamica":
+                raise ValueError("Solo el visitante puede eliminar rutas dinámicas.")
             q.db.ejecutar(rol, [(
                 "BEGIN pkg_b2_rutas.eliminar_ruta_dinamica(:e,:m,:r); END;",
                 {"e": k[0], "m": k[1], "r": k[2]})])

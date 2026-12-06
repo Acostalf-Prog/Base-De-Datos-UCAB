@@ -13,6 +13,7 @@
     <nav>
       <a href="{{ url_for('bloque2.rutas') }}">Inicio</a>
       <a href="{{ url_for('bloque2.rutas') }}">Rutas</a>
+      <a href="{{ url_for('bloque2.reporte_rc02') }}">Reporte RC-02</a>
       <a href="{{ url_for('bloque2.rutas') }}">Hitos</a>
       <a href="{{ url_for('bloque2.rutas') }}">Guías</a>
       <a href="{{ url_for('bloque2.rutas') }}">Mi cuenta</a>
@@ -38,5 +39,6 @@
   {% block contenido %}{% endblock %}
 </main>
 <footer class="pie">RutasVenezuela · Módulo F-02 — Pablo Morillo</footer>
+<script src="{{ url_for('bloque2.static', filename='bloque2.js') }}" defer></script>
 </body>
 </html>

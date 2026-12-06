@@ -38,14 +38,23 @@ def sim_consultar(rol, sql, binds=None):
         return [{"nombre_municipio": "Libertador"}]
     if "FROM categoria" in sql:
         return [{"nombre_categoria": "Casco histórico"}]
+    if "FROM guia_o_baquiano" in sql:
+        return [dict(codigo_licencia="G-0231", rtn="RTN-04512",
+                     tarifa_horaria=10, zona_asignada="Libertador")]
     if "FROM ruta r" in sql and "id_objeto_evaluable" not in sql and "WHERE r.nombre_estado" in sql:
+        nombre = (binds or {}).get("r")
+        tipo = "dinamica" if nombre == "Ruta Centro Accesible" else "fija"
         return [dict(nombre_estado="Distrito Capital", nombre_municipio="Libertador",
-                     nombre_ruta="Casco Histórico", duracion_estimada=2.5,
-                     nivel_dificultad="baja", mejor_horario_inicio="08:00", tipo="fija")]
+                     nombre_ruta=nombre or "Casco Histórico", duracion_estimada=2.5,
+                     nivel_dificultad="baja", mejor_horario_inicio="08:00", tipo=tipo)]
     if "FROM tematiza" in sql:
         return [{"nombre_categoria": "Casco histórico"}]
     if "FROM compone" in sql:
-        return [dict(orden=1, id_punto_de_ruta=2101, tipo="hito", nombre="Plaza Bolívar")]
+        return [
+            dict(orden=1, id_punto_de_ruta=2101, tipo="hito", nombre="Plaza Bolívar"),
+            dict(orden=2, id_punto_de_ruta=2102, tipo="parada", nombre="Metro"),
+            dict(orden=3, id_punto_de_ruta=2103, tipo="hito", nombre="Panteón"),
+        ]
     if "FROM se_despliega" in sql:
         return [dict(nombre_via="Avenida Universidad", tipo="avenida",
                      condicion_terreno="Asfaltado", estado="habilitada")]
@@ -89,6 +98,16 @@ def main():
     assert r.status_code == 200
     assert "Casco Histórico" in r.get_data(as_text=True)
     assert "Rutas encontradas (2)" in r.get_data(as_text=True)
+    r = c.get("/rutas?orden=categoria")
+    assert r.status_code == 200
+    assert any("ORDER BY categorias" in sql for sql, _binds in LOG if isinstance(sql, str))
+    r = c.get("/reporte/rc-02?categoria=Casco+histórico")
+    assert r.status_code == 200
+    assert "REPORTE RC-02" in r.get_data(as_text=True)
+    assert "No registrado" in r.get_data(as_text=True)
+    r = c.get("/rutas.csv")
+    assert r.status_code == 200
+    assert "text/csv" in r.content_type
 
     c, token = cliente("ente")
     r = c.post("/rol", data={"rol": "ente", "csrf": token, "next": "/rutas"})
@@ -102,12 +121,85 @@ def main():
         "categorias": ["Casco histórico"],
     })
     assert r.status_code == 302
+    assert any("MERGE INTO compone" in sql for sql, _binds in LOG
+               if isinstance(sql, str))
+    assert not any("pkg_b2_integridad" in sql for sql, _binds in LOG
+                   if isinstance(sql, str))
+
+    c, token = cliente("visitante")
+    r = c.post("/ruta/nueva", data={
+        "csrf": token, "tipo": "dinamica", "e": "Distrito Capital",
+        "m": "Libertador", "r": "Ruta de prueba", "duracion": "2",
+        "horario": "08:00", "dificultad": "media", "puntos": "2101|2102",
+        "tipo_documento": "cédula", "numero_documento": "123",
+        "categorias": ["Casco histórico"],
+    })
+    assert r.status_code == 302
+    assert any("pkg_b2_rutas.agregar_categoria" in sql for sql, _binds in LOG
+               if isinstance(sql, str))
+
+    c, token = cliente("ente")
+    r = c.post("/ruta/accion/composicion-agregar", data={
+        "csrf": token, "e": "Distrito Capital", "m": "Libertador",
+        "r": "Casco Histórico", "id_punto_de_ruta": "2104", "orden": "2",
+    })
+    assert r.status_code == 302
+    assert any("MERGE INTO compone" in sql for sql, _binds in LOG
+               if isinstance(sql, str))
+
+    c, token = cliente("ente")
+    r = c.post("/ruta/accion/composicion-reordenar", data={
+        "csrf": token, "e": "Distrito Capital", "m": "Libertador",
+        "r": "Casco Histórico", "id_punto_de_ruta": "2102", "orden": "1",
+    })
+    assert r.status_code == 302
+    assert any("MERGE INTO compone" in sql for sql, _binds in LOG
+               if isinstance(sql, str))
+
+    c, token = cliente("ente")
+    r = c.post("/ruta/accion/composicion-quitar", data={
+        "csrf": token, "e": "Distrito Capital", "m": "Libertador",
+        "r": "Casco Histórico", "id_punto_de_ruta": "2103",
+    })
+    assert r.status_code == 302
+    assert any("MERGE INTO compone" in sql for sql, _binds in LOG
+               if isinstance(sql, str))
+
+    c, token = cliente("ente")
+    r = c.post("/ruta/accion/guia-agregar", data={
+        "csrf": token, "e": "Distrito Capital", "m": "Libertador",
+        "r": "Casco Histórico", "guia": "G-0231|RTN-04512",
+    })
+    assert r.status_code == 302
+    assert any("INSERT INTO acompana" in sql for sql, _binds in LOG
+               if isinstance(sql, str))
+
+    c, token = cliente("visitante")
+    r = c.post("/ruta/accion/guia-agregar", data={
+        "csrf": token, "e": "Distrito Capital", "m": "Libertador",
+        "r": "Ruta Centro Accesible", "guia": "G-0231|RTN-04512",
+    })
+    assert r.status_code == 302
+    assert any("pkg_b2_rutas.agregar_guia" in sql for sql, _binds in LOG
+               if isinstance(sql, str))
+
+    c, token = cliente("visitante")
+    r = c.post("/ruta/accion/recorrido", data={
+        "csrf": token, "e": "Distrito Capital", "m": "Libertador",
+        "r": "Casco Histórico", "tipo_documento": "cédula",
+        "numero_documento": "123", "fecha_hora": "2025-01-02T08:30",
+        "completado": "1",
+    })
+    assert r.status_code == 302
+    assert any("INSERT INTO recorrido_realizado" in sql for sql, _binds in LOG
+               if isinstance(sql, str))
 
     c, token = cliente("visitante")
     r = c.get("/ruta", query_string={"e": "Distrito Capital",
                                      "m": "Libertador",
                                      "r": "Casco Histórico"})
     assert r.status_code == 200
+    assert "data-tabla-interactiva" in r.get_data(as_text=True)
     print("F-02: pruebas basicas correctas")
 
 

@@ -5,11 +5,13 @@ from . import db
 
 ORDEN = {
     "ruta": "UPPER(r.nombre_ruta)",
+    "tipo": "tipo",
     "estado": "r.nombre_estado",
     "municipio": "r.nombre_municipio",
     "duracion": "r.duracion_estimada",
     "dificultad": "r.nivel_dificultad",
     "horario": "r.mejor_horario_inicio",
+    "categoria": "categorias",
 }
 
 
@@ -160,6 +162,14 @@ SELECT g.codigo_licencia, g.rtn, g.tarifa_horaria, g.zona_asignada
  WHERE a.nombre_estado=:e AND a.nombre_municipio=:m AND a.nombre_ruta=:r
  ORDER BY g.codigo_licencia
 """, {"e": k[0], "m": k[1], "r": k[2]})
+
+
+def guias_disponibles(rol):
+    return db.consultar(rol, """
+SELECT codigo_licencia, rtn, tarifa_horaria, zona_asignada
+  FROM guia_o_baquiano
+ ORDER BY codigo_licencia, rtn
+""")
 
 
 def recorridos(rol, k):

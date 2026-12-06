@@ -13,11 +13,15 @@
     <h1>Rutas por categoría y territorio</h1>
   </div>
   {% if rol in ('ente','visitante') %}
-  <div class="acciones">
+  <div class="acciones noimprimir">
     <a class="boton" href="{{ url_for('bloque2.nueva', tipo=('fija' if rol == 'ente' else 'dinamica')) }}">
       Nueva {{ 'ruta fija' if rol == 'ente' else 'ruta dinámica' }}
     </a>
+    <a class="boton secundario" href="{{ url_con('bloque2.reporte_rc02', pagina=None) }}">Reporte RC-02</a>
+    <a class="boton secundario" href="{{ url_con('bloque2.rutas_csv') }}">Exportar CSV</a>
   </div>
+  {% else %}
+  <div class="acciones noimprimir"><a class="boton secundario" href="{{ url_con('bloque2.reporte_rc02', pagina=None) }}">Reporte RC-02</a><a class="boton secundario" href="{{ url_con('bloque2.rutas_csv') }}">Exportar CSV</a></div>
   {% endif %}
 </div>
 
@@ -37,13 +41,13 @@
   <thead>
     <tr>
       {{ cabecera('ruta','Ruta') }}
-      {{ cabecera('dificultad','Tipo') }}
+      {{ cabecera('tipo','Tipo') }}
       {{ cabecera('municipio','Municipio origen') }}
       {{ cabecera('estado','Estado origen') }}
       {{ cabecera('duracion','Duración') }}
       {{ cabecera('dificultad','Dificultad') }}
       {{ cabecera('horario','Mejor horario') }}
-      <th>Categoría</th>
+      {{ cabecera('categoria','Categoría') }}
     </tr>
   </thead>
   <tbody>
@@ -84,7 +88,7 @@
         <td class="num">{{ p.orden }}</td>
         <td>{{ p.nombre or 'Sin nombre asociado' }}</td>
         <td>{{ p.tipo|capitalize }}</td>
-        <td class="num">—</td>
+        <td>No registrado</td>
       </tr>
       {% else %}
       <tr><td colspan="4" class="vacio">Sin composición registrada.</td></tr>
@@ -99,6 +103,7 @@
   <h2>Composición de la ruta seleccionada</h2>
   <p class="menor">Seleccione una ruta para ver su composición.</p>
   {% endif %}
+  <p class="menor">El esquema actual no almacena el tiempo de permanencia; por eso se muestra como no registrado.</p>
 </section>
 
 <section class="panel gestion noimprimir">
