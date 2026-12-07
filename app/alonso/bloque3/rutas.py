@@ -1,15 +1,11 @@
 """Rutas web del Bloque 3."""
 
 import math
-import re
 
-from flask import abort, flash, redirect, render_template, request, url_for
-from werkzeug.security import generate_password_hash
+from flask import abort, render_template, request
 
 from . import bp
 from . import consultas as q
-from . import db
-from .errores import mensaje_amigable
 from .seguridad import requiere_rol, rol_actual
 
 
@@ -24,17 +20,6 @@ def _coordenada(nombre, minimo, maximo):
         abort(400, description=f"La coordenada {nombre} está fuera de rango.")
 
     return numero
-
-
-def _error_registro(mensaje, datos, estado=400):
-    return (
-        render_template(
-            "bloque3/registro_comercio.html",
-            datos=datos,
-            error=mensaje,
-        ),
-        estado,
-    )
 
 
 @bp.get("/")
@@ -125,135 +110,3 @@ def reporte_rc03():
         servicios=servicios,
         mapa=mapa,
     )
-
-
-@bp.route("/comercios/registro", methods=["GET", "POST"])
-def registro_comercio():
-    if request.method == "GET":
-        return render_template(
-            "bloque3/registro_comercio.html",
-            datos={},
-            error=None,
-        )
-
-    campos = (
-        "rif_comercio",
-        "razon_social",
-        "cuenta_bancaria",
-        "categoria",
-        "permiso_sanitario",
-        "aforo",
-        "hora_apertura",
-        "hora_cierre",
-        "nombre_estado",
-        "nombre_municipio",
-        "nombre_parroquia",
-        "nombre_hito",
-    )
-    datos = {
-        campo: request.form.get(campo, "").strip()
-        for campo in campos
-    }
-
-    usuario = request.form.get("usuario", "").strip().lower()
-    clave = request.form.get("clave", "")
-    confirmacion = request.form.get("confirmar_clave", "")
-    datos["rif_comercio"] = datos["rif_comercio"].upper()
-
-    requeridos = (
-        "rif_comercio",
-        "razon_social",
-        "cuenta_bancaria",
-        "categoria",
-        "aforo",
-        "hora_apertura",
-        "hora_cierre",
-        "nombre_estado",
-        "nombre_municipio",
-        "nombre_parroquia",
-        "nombre_hito",
-    )
-    if not usuario or any(not datos[campo] for campo in requeridos):
-        return _error_registro("Completa todos los campos obligatorios.", datos)
-
-    limites = {
-        "rif_comercio": 12,
-        "razon_social": 150,
-        "cuenta_bancaria": 30,
-        "categoria": 80,
-        "permiso_sanitario": 60,
-        "nombre_estado": 60,
-        "nombre_municipio": 100,
-        "nombre_parroquia": 100,
-        "nombre_hito": 150,
-    }
-    if len(usuario) > 80 or any(
-        len(datos[campo]) > limite
-        for campo, limite in limites.items()
-    ):
-        return _error_registro("Uno o más campos exceden el tamaño permitido.", datos)
-
-    if not re.fullmatch(r"[a-z0-9._-]{3,80}", usuario):
-        return _error_registro(
-            "El usuario debe tener entre 3 y 80 caracteres: letras, números, punto, guion o guion bajo.",
-            datos,
-        )
-
-    if not datos["rif_comercio"].startswith("J"):
-        return _error_registro("El RIF del comercio debe comenzar con J.", datos)
-
-    if len(clave) < 12 or len(clave) > 128:
-        return _error_registro(
-            "La contraseña debe tener entre 12 y 128 caracteres.",
-            datos,
-        )
-    if clave != confirmacion:
-        return _error_registro("Las contraseñas no coinciden.", datos)
-
-    try:
-        aforo = int(datos["aforo"])
-    except ValueError:
-        return _error_registro("El aforo debe ser un número entero.", datos)
-
-    if not 1 <= aforo <= 999999:
-        return _error_registro("El aforo debe estar entre 1 y 999999.", datos)
-
-    formato_hora = r"(?:[01]\d|2[0-3]):[0-5]\d"
-    apertura = datos["hora_apertura"]
-    cierre = datos["hora_cierre"]
-    if (
-        not re.fullmatch(formato_hora, apertura)
-        or not re.fullmatch(formato_hora, cierre)
-        or apertura >= cierre
-    ):
-        return _error_registro(
-            "Indica horas válidas en formato HH:MM; la apertura debe ser anterior al cierre.",
-            datos,
-        )
-
-    parametros = [
-        usuario,
-        generate_password_hash(clave),
-        datos["rif_comercio"],
-        datos["razon_social"],
-        datos["cuenta_bancaria"],
-        datos["categoria"],
-        datos["permiso_sanitario"] or None,
-        aforo,
-        apertura,
-        cierre,
-        datos["nombre_estado"],
-        datos["nombre_municipio"],
-        datos["nombre_parroquia"],
-        datos["nombre_hito"],
-    ]
-
-    try:
-        db.registrar_comercio(parametros)
-    except oracledb.Error as exc:
-        mensaje, tipo = mensaje_amigable(exc)
-        estado = {"regla": 400, "permiso": 403, "conexion": 503}.get(tipo, 500)
-        return _error_registro(mensaje, datos, estado)
-
-    flash("El comercio se registró correctamente.", "exito")
-    return redirect(url_for("inicio"))

@@ -26,19 +26,13 @@ def _preparar_sesion(conexion, _etiqueta):
 
 
 def _pool(rol):
-    if rol == "autenticacion":
-        usuario = config.CUENTA_AUTENTICACION
-        clave = config.CLAVE_AUTENTICACION
-    elif rol in config.CUENTAS:
-        usuario = config.CUENTAS[rol]
-        clave = config.CLAVE_APP
-    else:
+    if rol not in config.CUENTAS:
         raise ValueError(f"Rol desconocido: {rol!r}")
 
     if rol not in _pools:
         _pools[rol] = oracledb.create_pool(
-            user=usuario,
-            password=clave,
+            user=config.CUENTAS[rol],
+            password=config.CLAVE_APP,
             dsn=config.DSN,
             min=1,
             max=4,
