@@ -2,6 +2,8 @@
 
 {% block titulo %}Inicio{% endblock %}
 
+{% block avisos %}{% endblock %}
+
 {% block contenido %}
 {% set autenticado = session.get('id_cuenta') %}
 <div class="inicio">
@@ -51,6 +53,12 @@
     </section>
   </div>
 
+  <div class="lado">
+  {% with mensajes = get_flashed_messages(with_categories=true) %}
+    {% for tipo, texto in mensajes %}
+      <div class="aviso aviso-{{ 'ok' if tipo == 'ok' else 'error' }}" role="status">{{ texto }}</div>
+    {% endfor %}
+  {% endwith %}
   <aside id="acceso" class="acceso lateral" aria-label="Acceso a la plataforma">
     {% if autenticado %}
       <h1>Sesión activa</h1>
@@ -87,6 +95,7 @@
       </details>
     {% endif %}
   </aside>
+  </div>
   </div>
 
 </div>

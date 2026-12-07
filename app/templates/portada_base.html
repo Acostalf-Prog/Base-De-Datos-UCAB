@@ -42,7 +42,9 @@
     .nota{font-size:.8rem;border-radius:6px;padding:.3rem .6rem;margin-bottom:.6rem;background:var(--aviso-f);color:var(--aviso-t)}
     .pie{border-top:1px solid var(--linea);background:#fff;color:var(--suave);font-size:.78rem;text-align:center;padding:.45rem 1rem}
     .acceso{max-width:430px;margin:2rem auto;background:var(--panel);border:1px solid var(--linea);border-radius:var(--radio);padding:1.6rem}
-    .acceso.lateral{margin:0;max-width:none;padding:1.1rem 1.2rem;overflow:auto;max-height:100%;align-self:center}
+    .lado{align-self:center;max-height:100%;min-height:0;display:flex;flex-direction:column;gap:.6rem}
+    .lado .aviso{margin:0;padding:.5rem .8rem;font-size:.86rem}
+    .acceso.lateral{margin:0;max-width:none;padding:1.1rem 1.2rem;overflow:auto;min-height:0}
     .acceso .quien{margin:0 0 .2rem;font-size:1.05rem}
     .acceso .rol{display:inline-block;background:var(--bien-f);color:var(--bien-t);border-radius:999px;padding:.1rem .65rem;font-size:.8rem;font-weight:700;margin-bottom:.8rem}
     .acceso h1{margin:0 0 .3rem;font-size:1.4rem}
@@ -62,11 +64,13 @@
 </head>
 <body>
 <main>
+  {% block avisos %}
   {% with mensajes = get_flashed_messages(with_categories=true) %}
     {% for tipo, texto in mensajes %}
       <div class="aviso aviso-{{ 'ok' if tipo == 'ok' else 'error' }}" role="status">{{ texto }}</div>
     {% endfor %}
   {% endwith %}
+  {% endblock %}
   {% block contenido %}{% endblock %}
 </main>
 
