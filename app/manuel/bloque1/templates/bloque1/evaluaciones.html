@@ -99,7 +99,7 @@
   </nav>
   {% endif %}
 
-  {% if rol == 'visitante' %}
+  {% if rol == 'visitante' and tipo_doc and num_doc %}
   <form class="panel formulario ancho-form sep noimprimir" method="post" action="{{ url_for('bloque1.evaluacion_publicar') }}">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
@@ -107,14 +107,8 @@
     <h2>Publicar una evaluación de esta ruta</h2>
     <p class="menor">Solo se acepta si usted completó un recorrido de esta ruta o registró su paso por uno de sus hitos. La marca de verificación la calcula la base de datos.</p>
     <div class="tres">
-      <label>Tipo de documento
-        <select name="tipo_documento" required>
-          <option value="">Seleccione…</option>
-          {% for t in tipos_documento %}<option value="{{ t }}" {{ 'selected' if t == tipo_doc }}>{{ t }}</option>{% endfor %}
-        </select></label>
-      <label>Número de documento
-        <input name="numero_documento" maxlength="20" value="{{ num_doc }}" required></label>
-      <span></span>
+      <p class="menor">Publica como: <strong>{{ tipo_doc }} {{ num_doc }}</strong> (su cuenta verificada).</p>
+      <span></span><span></span>
       <label>Calificación (1 a 5)
         <select name="calificacion" required>
           <option value="">—</option>{% for n in (5, 4, 3, 2, 1) %}<option value="{{ n }}">{{ n }} ★</option>{% endfor %}
@@ -128,6 +122,8 @@
       <textarea name="opinion" rows="3" maxlength="1000" required placeholder="Cuente cómo fue su experiencia en la ruta"></textarea></label>
     <div class="botones-form"><button class="boton" type="submit">Publicar evaluación</button></div>
   </form>
+  {% elif rol == 'visitante' %}
+  <p class="menor sep">Su cuenta no está asociada a un visitante registrado, por lo que no puede publicar evaluaciones.</p>
   {% endif %}
 {% else %}
   <h2>Calidad de las rutas</h2>

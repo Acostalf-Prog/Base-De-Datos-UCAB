@@ -9,6 +9,7 @@
 <body>
 <header class="barra">
   <div class="barra-in">
+    {% if url_portada %}<a class="volver" href="{{ url_portada }}" title="Volver a la portada con los tres bloques">&#9664; Bloques</a>{% endif %}
     <a class="marca" href="{{ url_for('bloque1.hitos') }}">RutasVenezuela <span>Bloque 1 · Territorio y lugares</span></a>
     <nav>
       <a href="{{ url_for('bloque1.hitos') }}">Hitos</a>
@@ -18,9 +19,26 @@
       {% if rol == 'institucion' %}<a href="{{ url_for('bloque1.nuevo') }}">Registrar hito</a>{% endif %}
       {% if rol in ('institucion', 'ente', 'administrador') %}<a href="{{ url_for('bloque1.auditoria') }}">Auditoría de reglas</a>{% endif %}
     </nav>
-    <span class="actor">Actor: <strong>{{ etiquetas_rol.get(rol, 'sin sesión') if rol else 'sin sesión' }}</strong></span>
+    <span class="actor">Actor: <strong>{{ etiquetas_rol.get(rol, 'sin sesión') if rol else 'sin sesión' }}</strong>
+      {% if url_salir and rol %}
+      <form class="salir" method="post" action="{{ url_salir }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button type="submit">Cerrar sesión</button>
+      </form>
+      {% endif %}
+    </span>
   </div>
 </header>
+
+<section class="presentacion" aria-label="Presentación del bloque">
+  <div class="presentacion-in">
+    <p class="presentacion-etiqueta">Bloque 1</p>
+    <p class="presentacion-titulo">Territorio y lugares patrimoniales</p>
+    <p class="presentacion-texto">Hitos patrimoniales con su ubicación, acceso y eventos; anclajes de realidad aumentada;
+      división político-territorial y categorías; y evaluaciones verificadas de rutas e hitos.
+      Cubre las funcionalidades F-01, F-04, F-05 y F-08.</p>
+  </div>
+</section>
 
 <main class="contenedor">
   {% with mensajes = get_flashed_messages(with_categories=true) %}

@@ -20,6 +20,18 @@ def rol_sesion():
     return rol if rol in config.CUENTAS else None
 
 
+def documento_sesion():
+    """
+    Documento del visitante AUTENTICADO (tipo, número), tal como lo guardó el inicio de sesión.
+    Solo existe para el rol «visitante»; para los demás actores devuelve ("", ""). Es la única
+    fuente de identidad en las evaluaciones: ningún formulario ni parámetro de la dirección la
+    reemplaza, de modo que nadie puede publicar ni consultar a nombre de otra persona.
+    """
+    if rol_sesion() != "visitante":
+        return "", ""
+    return (session.get("tipo_documento") or "").strip(), (session.get("numero_documento") or "").strip()
+
+
 def rol_actual():
     """Rol con el que se conectará a Oracle. Sin sesión autenticada rechaza la solicitud (401).
 

@@ -333,6 +333,18 @@ if ACCESO and SQL92.exists():
             _acc.autenticar = _falsa
 
 
+@prueba("La barra del Bloque 1 ofrece «Inicio» y «Cerrar sesión» (POST con CSRF) y cerrar sesión funciona desde ahí")
+def _():
+    cli = app.test_client()
+    with cli.session_transaction() as s:
+        s.update(id_cuenta=1, rol="institucion", csrf="t-prueba")
+    t = cli.get("/bloque1/hitos").get_data(as_text=True)
+    assert 'action="/acceso/salir"' in t and "Cerrar sesión" in t and 'class="volver" href="/"' in t
+    assert "Territorio y lugares patrimoniales" in t and "F-01, F-04, F-05 y F-08" in t
+    assert cli.post("/acceso/salir", data={"csrf": "t-prueba"}).status_code == 302
+    assert cli.get("/bloque1/hitos").status_code == 401
+
+
 @prueba("CSRF global: un POST sin token en una sesión recién creada (sin token aún) se rechaza con 400")
 def _():
     cli = app.test_client()

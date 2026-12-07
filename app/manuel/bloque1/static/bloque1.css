@@ -20,6 +20,9 @@ h1{font-size:1.6rem;margin:0 0 .2rem} h2{font-size:1.05rem;margin:0 0 .6rem} h3{
 .barra nav a:hover{border-bottom-color:#fff;color:#fff}
 .actor{display:flex;align-items:center;gap:.5rem;font-size:.85rem}
 .actor select{padding:.3rem .5rem;border-radius:6px;border:0}
+.actor .salir{margin:0}
+.actor .salir button{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.7);border-radius:6px;padding:.25rem .7rem;font:inherit;cursor:pointer}
+.actor .salir button:hover{background:rgba(255,255,255,.15)}
 
 .contenedor{max-width:1200px;margin:1.2rem auto;padding:0 1.2rem}
 .pie{max-width:1200px;margin:2rem auto 1rem;padding:0 1.2rem;color:var(--suave);font-size:.8rem}
@@ -152,3 +155,14 @@ details.renombrar[open]{padding-bottom:.3rem}
 .estrellas{color:#c98a00;letter-spacing:.05em;white-space:nowrap}
 .aviso-calidad{background:var(--alerta-f);color:var(--alerta-t);border:1px solid #f0c9a8;border-radius:var(--radio);padding:.5rem .8rem;margin:0 0 1rem}
 .formulario textarea{font:inherit;padding:.4rem .5rem;border:1px solid var(--linea);border-radius:6px;resize:vertical}
+
+/* Navegación entre bloques y presentación del bloque */
+.volver{color:#fff;text-decoration:none;font-size:.85rem;border:1px solid rgba(255,255,255,.7);border-radius:6px;padding:.25rem .7rem;white-space:nowrap}
+.volver:hover{background:rgba(255,255,255,.15);color:#fff}
+.presentacion{background:#e8f1f4;border-bottom:1px solid #cfdde3}
+.presentacion-in{max-width:1200px;margin:0 auto;padding:.7rem 1.2rem}
+.presentacion-in p{margin:0}
+.presentacion-etiqueta{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--marca);font-weight:700}
+.presentacion-titulo{font-size:1.15rem;font-weight:700;color:#12313a}
+.presentacion-texto{font-size:.88rem;color:#3d5560;margin-top:.15rem;max-width:80ch}
+@media print{.presentacion,.volver{display:none}}

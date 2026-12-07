@@ -7,20 +7,9 @@
   <p class="sub">Evaluaciones publicadas por un visitante registrado, sobre rutas y sobre hitos. No pueden modificarse ni eliminarse.</p>
 </div></div>
 
-<form class="filtros" method="get" action="{{ url_for('bloque1.evaluaciones_mias') }}">
-  <div class="campo">
-    <label for="m-tipo">Tipo de documento</label>
-    <select id="m-tipo" name="tipo_documento" required>
-      <option value="">Seleccione…</option>
-      {% for t in tipos_documento %}<option value="{{ t }}" {{ 'selected' if t == tipo_doc }}>{{ t }}</option>{% endfor %}
-    </select>
-  </div>
-  <div class="campo">
-    <label for="m-num">Número de documento</label>
-    <input id="m-num" name="numero_documento" maxlength="20" value="{{ num_doc }}" required>
-  </div>
-  <div class="campo botones"><button class="boton" type="submit">Consultar</button></div>
-</form>
+{% if tipo_doc and num_doc %}
+<p class="menor">Cuenta verificada: <strong>{{ tipo_doc }} {{ num_doc }}</strong>. Solo se muestran las evaluaciones de su propia cuenta.</p>
+{% endif %}
 
 {% if visitante %}
   <h2>{{ visitante.nombres }} {{ visitante.apellidos }}</h2>

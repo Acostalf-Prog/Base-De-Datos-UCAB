@@ -1,19 +1,93 @@
-{% extends "base.html" %}
+{% extends "portada_base.html" %}
 
 {% block titulo %}Inicio{% endblock %}
 
 {% block contenido %}
-<h1>RutasVenezuela</h1>
+{% set autenticado = session.get('id_cuenta') %}
+<div class="inicio">
 
-<nav>
-  <a href="/bloque1/hitos">Bloque 1</a>
-  <a href="/bloque2/rutas">Bloque 2</a>
-  <a href="/bloque3/">Bloque 3</a>
-</nav>
+  <section class="portada">
+    <h1>RutasVenezuela</h1>
+    <p>Plataforma de turismo patrimonial: reúne los hitos del territorio venezolano, las rutas y vías para
+       recorrerlos, y los actores locales que los hacen posibles.</p>
+  </section>
 
-{% with mensajes = get_flashed_messages(with_categories=true) %}
-  {% for tipo, texto in mensajes %}
-    <div>{{ texto }}</div>
-  {% endfor %}
-{% endwith %}
+  <div class="cuerpo">
+  <div class="col-izq">
+    {% set modulos = [
+      {'n': 1, 'titulo': 'Territorio y lugares patrimoniales',
+       'texto': 'Hitos patrimoniales con su ubicación, acceso y eventos; anclajes de realidad aumentada; división político-territorial y categorías; y evaluaciones verificadas de rutas e hitos.',
+       'funcs': ['F-01', 'F-04', 'F-05', 'F-08'], 'autor': 'Manuel Enrique De Ponte', 'url': '/bloque1/hitos', 'sin_acceso': ('comercio', 'guia')},
+      {'n': 2, 'titulo': 'Rutas y vías',
+       'texto': 'Rutas por categoría y territorio, con sus reportes; transbordos entre paradas y tramos; y análisis de viabilidad de las rutas.',
+       'funcs': ['F-02', 'F-06', 'F-09'], 'autor': 'Pablo Morillo', 'url': '/bloque2/rutas', 'sin_acceso': ()},
+      {'n': 3, 'titulo': 'Actores y economía local',
+       'texto': 'Comercios, instituciones y funcionarios; experiencias promocionales y credenciales digitales; y visitantes, guías y baquianos.',
+       'funcs': ['F-03', 'F-07', 'F-10'], 'autor': 'Alonso Acosta', 'url': '/bloque3/', 'sin_acceso': ()}
+    ] %}
+    <section class="modulos" aria-label="Módulos de la plataforma">
+      {% for m in modulos %}
+      <article class="tarjeta{{ '' if autenticado else ' sin-accion' }}">
+        <div>
+          <span class="num">Bloque {{ m.n }}</span>
+          <h2>{{ m.titulo }}</h2>
+          <p>{{ m.texto }}</p>
+          <div class="etiquetas">
+            {% for f in m.funcs %}<span class="etiqueta">{{ f }}</span>{% endfor %}
+            <span class="autor">{{ m.autor }}</span>
+          </div>
+        </div>
+        {% if autenticado %}
+        <div class="accion">
+          {% if rol in m.sin_acceso %}
+            <div class="nota">No disponible para su rol</div>
+          {% else %}
+            <a class="boton" href="{{ m.url }}">Abrir Bloque {{ m.n }}</a>
+          {% endif %}
+        </div>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </section>
+  </div>
+
+  <aside id="acceso" class="acceso lateral" aria-label="Acceso a la plataforma">
+    {% if autenticado %}
+      <h1>Sesión activa</h1>
+      <p class="quien"><strong>{{ session.get('usuario') }}</strong></p>
+      <span class="rol">{{ etiquetas_rol.get(rol, '') }}</span>
+      <p class="sub">Su rol determina qué puede ver y modificar en cada módulo.</p>
+      <form method="post" action="{{ url_for('acceso.salir') }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button class="boton secundario" type="submit">Cerrar sesión</button>
+      </form>
+    {% else %}
+      <h1>Iniciar sesión</h1>
+      <p class="sub">Su rol (visitante, institución, ente de turismo, administrador, comercio o guía) lo determina su cuenta.</p>
+      <form method="post" action="{{ url_for('acceso.entrar') }}" autocomplete="off">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <label for="usuario">Usuario</label>
+        <input id="usuario" name="usuario" type="text" maxlength="80" required>
+        <label for="clave">Clave</label>
+        <input id="clave" name="clave" type="password" maxlength="128" required>
+        <button class="boton" type="submit">Entrar</button>
+      </form>
+
+      <details class="demo">
+        <summary>Cuentas de demostración</summary>
+        <p>Clave de todas: <code>RutasDemo2026</code></p>
+        <table>
+          <tr><td>Visitante</td><td><code>valeria.perez</code>, <code>sebastian.rodriguez</code>, <code>claire.laurent</code></td></tr>
+          <tr><td>Institución</td><td><code>ipc.institucion</code>, <code>fundacion.merida</code>, <code>cotur.caracas</code></td></tr>
+          <tr><td>Ente de turismo</td><td><code>ente.turismo</code></td></tr>
+          <tr><td>Administrador</td><td><code>admin.plataforma</code></td></tr>
+          <tr><td>Comercio</td><td><code>cafe.colonial</code>, <code>cacao.tradicion</code></td></tr>
+          <tr><td>Guía</td><td><code>guia.g0231</code>, <code>guia.g0145</code></td></tr>
+        </table>
+      </details>
+    {% endif %}
+  </aside>
+  </div>
+
+</div>
 {% endblock %}

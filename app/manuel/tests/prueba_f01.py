@@ -242,12 +242,17 @@ def prueba(nombre):
     return deco
 
 
-def cliente(rol="visitante"):
+DOC_SESION = ("cédula", "V-28456123")      # documento de la cuenta de visitante autenticada
+
+
+def cliente(rol="visitante", documento=True):
     c = app.test_client()
     guardado = dict(FALLAR); FALLAR.clear()
     with c.session_transaction() as s:                 # sesión autenticada (la escribe el inicio de sesión real)
         s["id_cuenta"] = 1
         s["rol"] = rol
+        if rol == "visitante" and documento:                # el inicio de sesión real guarda la identidad de la cuenta
+            s["tipo_documento"], s["numero_documento"] = DOC_SESION
         s["csrf"] = token = "token-de-prueba"          # el formulario real lo crea al dibujarse
     FALLAR.update(guardado)
     LOG.clear()
@@ -1321,8 +1326,7 @@ def _():
     c, token = cliente("visitante")
     casos = [(dict(DATOS_EVAL, calificacion="6"), "de 1 a 5"), (dict(DATOS_EVAL, calificacion=""), "calificación"),
              (dict(DATOS_EVAL, seguridad="0"), "de 1 a 5"), (dict(DATOS_EVAL, opinion="   "), "opinión"),
-             (dict(DATOS_EVAL, opinion="x" * 1001), "1000"), (dict(DATOS_EVAL, tipo_documento="licencia"), "tipo de documento"),
-             (dict(DATOS_EVAL, numero_documento=""), "número de documento"), (dict(DATOS_EVAL, objeto="abc"), "ruta o el hito")]
+             (dict(DATOS_EVAL, opinion="x" * 1001), "1000"), (dict(DATOS_EVAL, objeto="abc"), "ruta o el hito")]
     for datos, texto in casos:
         LOG.clear()
         t = c.post("/evaluaciones/publicar", data=dict(datos, csrf=token), follow_redirects=True).get_data(as_text=True)
@@ -1365,9 +1369,9 @@ def _():
     assert "verificada" in t and "sin verificar" in t and "Mi opinión &lt;b&gt;x&lt;/b&gt;" in t
     sql, binds = buscar("LEFT JOIN ruta r")
     assert binds == dict(tipo="cédula", numero="V-28456123")
-    c2, _t2 = cliente("visitante")                      # sesión nueva: sin documento no consulta nada
+    c2, _t2 = cliente("visitante", documento=False)     # cuenta sin visitante asociado: no consulta nada
     t0 = c2.get("/evaluaciones/mias").get_data(as_text=True)
-    assert "Consultar" in t0 and "Ana María" not in t0
+    assert "no está asociada a un visitante registrado" in t0 and "Ana María" not in t0
 
 
 @prueba("F-04: «mis evaluaciones» con un documento desconocido lo informa; institución no accede")
@@ -1375,7 +1379,7 @@ def _():
     VISITANTE_EXISTE["si"] = False
     try:
         c, _t = cliente("visitante")
-        t = c.get("/evaluaciones/mias", query_string={"tipo_documento": "cédula", "numero_documento": "V-1"}).get_data(as_text=True)
+        t = c.get("/evaluaciones/mias").get_data(as_text=True)
         assert "no corresponde a un visitante registrado" in t
     finally:
         VISITANTE_EXISTE["si"] = True
@@ -1383,12 +1387,30 @@ def _():
     assert c.get("/evaluaciones/mias").status_code == 302
 
 
-@prueba("F-04: el documento usado se recuerda en la sesión para el siguiente formulario")
+@prueba("Identidad (F-04): el documento sale SOLO de la sesión; el formulario no puede suplantar a otra persona")
 def _():
+    CREADA["marca"] = 1
     c, token = cliente("visitante")
-    c.post("/evaluaciones/publicar", data=dict(DATOS_EVAL, csrf=token))
+    # el formulario intenta publicar a nombre de OTRO documento
+    c.post("/evaluaciones/publicar", data=dict(DATOS_EVAL, tipo_documento="pasaporte", numero_documento="P-89451230", csrf=token))
+    sql, binds = buscar("INSERT INTO evaluacion")
+    assert (binds["tipo"], binds["numero"]) == DOC_SESION, "se usó un documento ajeno enviado por el formulario"
+    # «mis evaluaciones» ignora el documento de la dirección y consulta el de la cuenta
+    c, _t = cliente("visitante")
+    c.get("/evaluaciones/mias", query_string={"tipo_documento": "pasaporte", "numero_documento": "P-89451230"})
+    sql, binds = buscar("LEFT JOIN ruta r")
+    assert binds == dict(tipo=DOC_SESION[0], numero=DOC_SESION[1]), "consultó el documento de otra persona"
+    # los formularios ya no piden documento: solo lo muestran
     t = c.get("/evaluaciones", query_string={"ruta": "501"}).get_data(as_text=True)
-    assert 'value="V-28456123"' in t
+    assert 'name="numero_documento"' not in t and "Publica como" in t and "V-28456123" in t
+
+
+@prueba("Identidad (F-04): una cuenta de visitante sin documento asociado no puede publicar")
+def _():
+    c, token = cliente("visitante", documento=False)
+    t = c.post("/evaluaciones/publicar", data=dict(DATOS_EVAL, csrf=token), follow_redirects=True).get_data(as_text=True)
+    assert "no está asociada a un visitante registrado" in t
+    assert not [s for s in sqls() if s.lstrip().upper().startswith("INSERT INTO EVALUACION")]
 
 
 @prueba("F-04: el SQL de evaluaciones usa variables de enlace y la columna de orden sale de una lista fija")
@@ -1436,7 +1458,7 @@ def _():
     c.post("/ra/eliminar", data=dict(K, lat="10.5", lon="-66.9", alt="1", csrf=token))
     cv.get("/evaluaciones", query_string={"ruta": "501", "orden": "calificacion", "dir": "asc", "verificadas": "1"})
     cv.get("/evaluaciones", query_string={"ruta": "501"})
-    cv.get("/evaluaciones/mias", query_string={"tipo_documento": "cédula", "numero_documento": "V-28456123"})
+    cv.get("/evaluaciones/mias")
     cv.post("/evaluaciones/publicar", data=dict(DATOS_EVAL, csrf=tv))
     revisadas = 0
     for sql in set(sqls()):

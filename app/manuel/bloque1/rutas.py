@@ -17,7 +17,7 @@ Rutas web del módulo F-01 «Ficha integral de hitos» (Bloque 1).
   POST /observatorio/catalogo/<crear|renombrar|eliminar>   CRUD-08 (solo administrador)
   GET  /evaluaciones             F-04 · evaluaciones de una ruta (reporte RC-04, mockup M-04)
   POST /evaluaciones/publicar    CRUD-04 · publicar una evaluación (solo visitante; no se edita ni se elimina)
-  GET  /evaluaciones/mias        F-04 · «mis evaluaciones» de un visitante
+  GET  /evaluaciones/mias        F-04 · «mis evaluaciones» del visitante autenticado (identidad = sesión)
   GET  /auditoria                reglas de negocio que la base detecta rotas (institución, ente y administrador)
 
 El actor (rol) sale únicamente de la sesión autenticada (id_cuenta y rol, escritos por el inicio de
@@ -28,7 +28,7 @@ import io
 from decimal import Decimal
 
 import oracledb
-from flask import (Response, abort, flash, jsonify, redirect, render_template, request,
+from flask import (Response, abort, current_app, flash, jsonify, redirect, render_template, request,
                    session, url_for)
 
 import config
@@ -37,7 +37,7 @@ from . import consultas as q
 from . import formularios as fm
 from . import geografia
 from .errores import es_objeto_no_disponible, mensaje_amigable
-from .seguridad import rol_actual, rol_sesion, requiere_rol, token_csrf, verificar_csrf
+from .seguridad import documento_sesion, rol_actual, rol_sesion, requiere_rol, token_csrf, verificar_csrf
 
 ESTADOS_OPERATIVOS = ("disponible", "en restauración", "clausurado temporalmente",
                       "cerrado permanentemente")
@@ -57,7 +57,12 @@ def contexto():
                 args[clave] = valor
         return url_for(request.endpoint, **args)
 
+    # Cierre de sesión y portada: existen en la aplicación integrada (blueprint «acceso» y raíz); en el modo
+    # independiente del módulo no, y entonces la barra simplemente no muestra esos enlaces.
+    reglas = {r.endpoint for r in current_app.url_map.iter_rules()}
     return dict(
+        url_salir=url_for("acceso.salir") if "acceso.salir" in reglas else None,
+        url_portada=url_for("inicio") if "inicio" in reglas else None,
         rol=rol_sesion(),                # None sin sesión: la página de error 401 también debe poder dibujarse
         etiquetas_rol=config.ETIQUETAS_ROL,
         csrf_token=token_csrf,
@@ -707,11 +712,13 @@ def categorias_gestion():
 
 # ---------------------------------------------------------------- F-04 · evaluaciones de una ruta
 
-def _leer_documento(origen):
-    """Documento del visitante: del formulario o, si no viene, el último usado en la sesión."""
-    tipo = (origen.get("tipo_documento") or session.get("mi_tipo_doc") or "").strip()
-    numero = " ".join((origen.get("numero_documento") or session.get("mi_num_doc") or "").split())
-    return (tipo if tipo in q.TIPOS_DOCUMENTO else ""), numero
+def _leer_documento():
+    """
+    Documento del visitante autenticado. Sale SOLO de la sesión (la cuenta verificada al iniciar
+    sesión): un formulario o un parámetro de la dirección no pueden suplantar a otra persona.
+    """
+    tipo, numero = documento_sesion()
+    return (tipo if tipo in q.TIPOS_DOCUMENTO else ""), " ".join(numero.split())
 
 
 @bp.route("/evaluaciones")
@@ -745,7 +752,7 @@ def evaluaciones():
         paginas = max(1, -(-total // tamano))
         ventana = _ventana(pagina, paginas)
         datos = dict(ind=ind, filas=filas, total=total)
-    tipo_doc, num_doc = _leer_documento({})
+    tipo_doc, num_doc = _leer_documento()
     return render_template(
         "bloque1/evaluaciones.html", tablero=tablero, ruta=ruta, ruta_id=ruta_id, datos=datos,
         orden=orden, direccion=direccion, solo=solo, tamano=tamano, tamanos=config.TAMANOS_PAGINA,
@@ -760,12 +767,16 @@ def evaluacion_publicar():
     rol = rol_actual()
     destino = _destino_seguro(request.form.get("next", ""), url_for("bloque1.evaluaciones"))
     try:
-        d = fm.evaluacion(request.form, q.TIPOS_DOCUMENTO)
+        tipo, numero = _leer_documento()
+        if not tipo or not numero:
+            raise ValueError("Su cuenta no está asociada a un visitante registrado; no puede publicar evaluaciones.")
+        datos = request.form.to_dict()
+        datos["tipo_documento"], datos["numero_documento"] = tipo, numero   # identidad: la de la sesión
+        d = fm.evaluacion(datos, q.TIPOS_DOCUMENTO)
         if q.visitante_por_documento(rol, d["tipo"], d["numero"]) is None:
-            raise ValueError("El documento indicado no corresponde a un visitante registrado.")
+            raise ValueError("El documento de su cuenta no corresponde a un visitante registrado.")
         creada = q.crear_evaluacion(rol, d["id_objeto"], d["tipo"], d["numero"],
                                     d["calificacion"], d["seguridad"], d["opinion"])
-        session["mi_tipo_doc"], session["mi_num_doc"] = d["tipo"], d["numero"]
         if creada and creada["marca_verificacion"] == 1:
             flash(f"Evaluación {creada['codigo_resena']} publicada con la marca de recorrido verificado.", "ok")
         else:
@@ -782,17 +793,18 @@ def evaluacion_publicar():
 @bp.route("/evaluaciones/mias")
 @requiere_rol("visitante")
 def evaluaciones_mias():
-    """«Mis evaluaciones»: lo que un visitante registrado ha publicado sobre rutas y hitos."""
+    """«Mis evaluaciones»: lo que el visitante AUTENTICADO ha publicado (no se consulta por documento ajeno)."""
     rol = rol_actual()
-    tipo, numero = _leer_documento(request.args)
+    tipo, numero = _leer_documento()
     visitante = filas = None
     if tipo and numero:
         visitante = q.visitante_por_documento(rol, tipo, numero)
         if visitante is None:
-            flash("El documento indicado no corresponde a un visitante registrado.", "regla")
+            flash("El documento de su cuenta no corresponde a un visitante registrado.", "regla")
         else:
-            session["mi_tipo_doc"], session["mi_num_doc"] = tipo, numero
             filas = q.mis_evaluaciones(rol, tipo, numero)
+    else:
+        flash("Su cuenta no está asociada a un visitante registrado.", "regla")
     return render_template("bloque1/mis_evaluaciones.html", tipos_documento=q.TIPOS_DOCUMENTO,
                            tipo_doc=tipo, num_doc=numero, visitante=visitante, filas=filas)
 
