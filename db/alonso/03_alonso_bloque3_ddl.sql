@@ -282,14 +282,12 @@ CREATE TABLE cuenta_aplicacion (
   rif_comercio       VARCHAR2(12),
   codigo_licencia    VARCHAR2(30),
   rtn                VARCHAR2(30),
-
   CONSTRAINT pk_cuenta_app PRIMARY KEY (id_cuenta),
   CONSTRAINT uq_cuenta_usuario UNIQUE (usuario),
   CONSTRAINT uq_cuenta_visitante UNIQUE (tipo_documento, numero_documento),
   CONSTRAINT uq_cuenta_institucion UNIQUE (rif_institucion),
   CONSTRAINT uq_cuenta_comercio UNIQUE (rif_comercio),
   CONSTRAINT uq_cuenta_guia UNIQUE (codigo_licencia, rtn),
-
   CONSTRAINT ck_cuenta_rol CHECK (
     rol IN ('visitante', 'institucion', 'ente', 'comercio', 'guia', 'administrador')
   ),
@@ -321,7 +319,6 @@ CREATE TABLE cuenta_aplicacion (
      AND rif_institucion IS NULL AND rif_comercio IS NULL
      AND codigo_licencia IS NULL AND rtn IS NULL)
   ),
-
   CONSTRAINT fk_cuenta_visitante FOREIGN KEY (tipo_documento, numero_documento)
     REFERENCES visitante (tipo_documento, numero_documento),
   CONSTRAINT fk_cuenta_institucion FOREIGN KEY (rif_institucion)
