@@ -6,6 +6,7 @@
 
 SET DEFINE OFF
 SET SERVEROUTPUT ON
+WHENEVER SQLERROR EXIT SQL.SQLCODE
 
 -- ---------- 1. Categorías (claves sustitutas propias del Bloque 3) ----------
 INSERT INTO objeto_reservable (id_objeto_reservable) VALUES (3001);
