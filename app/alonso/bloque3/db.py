@@ -26,24 +26,26 @@ def _preparar_sesion(conexion, _etiqueta):
 
 
 def _pool(rol):
-    if rol not in config.CUENTAS:
+    if rol == "autenticacion":
+        usuario = config.CUENTA_AUTENTICACION
+        clave = config.CLAVE_AUTENTICACION
+    elif rol in config.CUENTAS:
+        usuario = config.CUENTAS[rol]
+        clave = config.CLAVE_APP
+    else:
         raise ValueError(f"Rol desconocido: {rol!r}")
 
     if rol not in _pools:
         _pools[rol] = oracledb.create_pool(
-            user=config.CUENTAS[rol],
-            password=config.CLAVE_APP,
+            user=usuario,
+            password=clave,
             dsn=config.DSN,
             min=1,
             max=4,
             increment=1,
             session_callback=_preparar_sesion,
             getmode=oracledb.POOL_GETMODE_TIMEDWAIT,
-            wait_timeout=getattr(
-                config,
-                "TIEMPO_MAX_ESPERA_POOL_MS",
-                5000,
-            ),
+            wait_timeout=getattr(config, "TIEMPO_MAX_ESPERA_POOL_MS", 5000),
         )
 
     return _pools[rol]
@@ -101,3 +103,20 @@ def cerrar_todo():
             pass
 
     _pools.clear()
+
+
+def registrar_comercio(parametros):
+    if len(parametros) != 14:
+        raise ValueError("Se esperaban 14 parámetros para registrar el comercio.")
+
+    with _pool("autenticacion").acquire() as conexion:
+        try:
+            with conexion.cursor() as cur:
+                cur.callproc(
+                    "pkg_b3_crud03.pr_registrar_comercio",
+                    parametros,
+                )
+            conexion.commit()
+        except Exception:
+            conexion.rollback()
+            raise

@@ -213,3 +213,5 @@ REVOKE SELECT, INSERT, UPDATE, DELETE
 
 REVOKE SELECT, INSERT, UPDATE, DELETE
   ON rutas.funcionario_publico FROM rol_institucion;
+
+GRANT EXECUTE ON rutas.pkg_b3_crud03 TO rol_autenticacion;

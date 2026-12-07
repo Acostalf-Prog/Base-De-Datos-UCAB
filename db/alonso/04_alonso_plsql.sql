@@ -747,8 +747,6 @@ COMPOUND TRIGGER
   BEGIN
     IF INSERTING OR UPDATING THEN
       g_ids(v_idx) := :NEW.id_objeto_reservable;
-    ELSIF DELETING THEN
-      g_ids(v_idx) := :OLD.id_objeto_reservable;
     END IF;
   END AFTER EACH ROW;
 
@@ -764,7 +762,7 @@ END;
 SHOW ERRORS TRIGGER trg_b3_cat_obj_res_com_stmt
 
 CREATE OR REPLACE TRIGGER trg_b3_cat_validador_com_stmt
-FOR INSERT OR UPDATE OF id_validador OR DELETE ON comercio_o_aliado
+FOR INSERT OR UPDATE OF id_validador ON comercio_o_aliado
 COMPOUND TRIGGER
   TYPE t_ids IS TABLE OF validador.id_validador%TYPE INDEX BY PLS_INTEGER;
   g_ids t_ids;
@@ -772,11 +770,7 @@ COMPOUND TRIGGER
   AFTER EACH ROW IS
     v_idx PLS_INTEGER := g_ids.COUNT + 1;
   BEGIN
-    IF INSERTING OR UPDATING THEN
-      g_ids(v_idx) := :NEW.id_validador;
-    ELSIF DELETING THEN
-      g_ids(v_idx) := :OLD.id_validador;
-    END IF;
+    g_ids(v_idx) := :NEW.id_validador;
   END AFTER EACH ROW;
 
   AFTER STATEMENT IS
@@ -789,3 +783,105 @@ COMPOUND TRIGGER
 END;
 /
 SHOW ERRORS TRIGGER trg_b3_cat_validador_com_stmt
+
+-- =====================================================================
+-- RutasVenezuela · Segunda Entrega · Sistemas de Bases de Datos (UCAB)
+-- Script 05 · CRUD controlado PL/SQL del Bloque 3
+-- Autoría: Alonso Enrique Acosta Vera 
+-- =====================================================================
+
+-- ---------- 1. Especificación del Paquete del Bloque 3 ----------
+CREATE OR REPLACE PACKAGE pkg_b3_crud03 AS
+  PROCEDURE pr_registrar_comercio(
+    p_usuario            IN cuenta_aplicacion.usuario%TYPE,
+    p_hash_clave         IN cuenta_aplicacion.hash_clave%TYPE,
+    p_rif_comercio       IN comercio_o_aliado.rif_comercio%TYPE,
+    p_razon_social       IN comercio_o_aliado.razon_social%TYPE,
+    p_cuenta_bancaria    IN comercio_o_aliado.cuenta_bancaria%TYPE,
+    p_categoria          IN comercio_o_aliado.categoria_comercial%TYPE,
+    p_permiso_sanitario  IN comercio_o_aliado.permiso_sanitario%TYPE,
+    p_aforo              IN comercio_o_aliado.aforo%TYPE,
+    p_hora_apertura      IN comercio_horario_comercial.hora_apertura%TYPE,
+    p_hora_cierre        IN comercio_horario_comercial.hora_cierre%TYPE,
+    p_nombre_estado      IN opera_cerca.nombre_estado%TYPE,
+    p_nombre_municipio   IN opera_cerca.nombre_municipio%TYPE,
+    p_nombre_parroquia   IN opera_cerca.nombre_parroquia%TYPE,
+    p_nombre_hito        IN opera_cerca.nombre_hito%TYPE
+  );
+END pkg_b3_crud03;
+/
+
+CREATE OR REPLACE PACKAGE BODY pkg_b3_crud03 AS
+  PROCEDURE pr_registrar_comercio(
+    p_usuario            IN cuenta_aplicacion.usuario%TYPE,
+    p_hash_clave         IN cuenta_aplicacion.hash_clave%TYPE,
+    p_rif_comercio       IN comercio_o_aliado.rif_comercio%TYPE,
+    p_razon_social       IN comercio_o_aliado.razon_social%TYPE,
+    p_cuenta_bancaria    IN comercio_o_aliado.cuenta_bancaria%TYPE,
+    p_categoria          IN comercio_o_aliado.categoria_comercial%TYPE,
+    p_permiso_sanitario  IN comercio_o_aliado.permiso_sanitario%TYPE,
+    p_aforo              IN comercio_o_aliado.aforo%TYPE,
+    p_hora_apertura      IN comercio_horario_comercial.hora_apertura%TYPE,
+    p_hora_cierre        IN comercio_horario_comercial.hora_cierre%TYPE,
+    p_nombre_estado      IN opera_cerca.nombre_estado%TYPE,
+    p_nombre_municipio   IN opera_cerca.nombre_municipio%TYPE,
+    p_nombre_parroquia   IN opera_cerca.nombre_parroquia%TYPE,
+    p_nombre_hito        IN opera_cerca.nombre_hito%TYPE
+  ) IS
+    v_id_objeto_reservable objeto_reservable.id_objeto_reservable%TYPE;
+    v_id_validador         validador.id_validador%TYPE;
+    v_usuario              cuenta_aplicacion.usuario%TYPE;
+  BEGIN
+    v_usuario := LOWER(TRIM(p_usuario));
+
+    IF v_usuario IS NULL OR p_hash_clave IS NULL
+       OR p_rif_comercio IS NULL OR p_razon_social IS NULL
+       OR p_cuenta_bancaria IS NULL OR p_categoria IS NULL
+       OR p_aforo IS NULL OR p_hora_apertura IS NULL OR p_hora_cierre IS NULL
+       OR p_nombre_estado IS NULL OR p_nombre_municipio IS NULL
+       OR p_nombre_parroquia IS NULL OR p_nombre_hito IS NULL
+    THEN
+      RAISE_APPLICATION_ERROR(-20103, 'Faltan datos obligatorios para registrar el comercio.');
+    END IF;
+
+    INSERT INTO objeto_reservable (id_objeto_reservable)
+    VALUES (NULL)
+    RETURNING id_objeto_reservable INTO v_id_objeto_reservable;
+
+    INSERT INTO validador (id_validador)
+    VALUES (NULL)
+    RETURNING id_validador INTO v_id_validador;
+
+    INSERT INTO comercio_o_aliado (
+      rif_comercio, razon_social, cuenta_bancaria, categoria_comercial,
+      permiso_sanitario, aforo, id_objeto_reservable, id_validador
+    ) VALUES (
+      p_rif_comercio, TRIM(p_razon_social), TRIM(p_cuenta_bancaria),
+      TRIM(p_categoria), p_permiso_sanitario, p_aforo,
+      v_id_objeto_reservable, v_id_validador
+    );
+
+    INSERT INTO comercio_horario_comercial (
+      rif_comercio, hora_apertura, hora_cierre
+    ) VALUES (
+      p_rif_comercio, p_hora_apertura, p_hora_cierre
+    );
+
+    INSERT INTO opera_cerca (
+      rif_comercio, nombre_estado, nombre_municipio,
+      nombre_parroquia, nombre_hito
+    ) VALUES (
+      p_rif_comercio, p_nombre_estado, p_nombre_municipio,
+      p_nombre_parroquia, p_nombre_hito
+    );
+
+    INSERT INTO cuenta_aplicacion (
+      usuario, hash_clave, rol, activo, rif_comercio
+    ) VALUES (
+      v_usuario, p_hash_clave, 'comercio', 'S', p_rif_comercio
+    );
+  END pr_registrar_comercio;
+END pkg_b3_crud03;
+/
+SHOW ERRORS PACKAGE pkg_b3_crud03
+SHOW ERRORS PACKAGE BODY pkg_b3_crud03

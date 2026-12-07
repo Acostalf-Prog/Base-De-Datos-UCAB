@@ -1,0 +1,166 @@
+{% extends "bloque3/base.html" %}
+
+{% block titulo %}RC-03 · Servicios a lo largo de una ruta{% endblock %}
+
+{% block contenido_bloque3 %}
+<h1>Servicios a lo largo de una ruta</h1>
+<p>Selecciona una ruta, una categoría y el punto desde donde iniciar el cálculo.</p>
+
+<form method="get" action="{{ url_for('bloque3.reporte_rc03') }}">
+  <label for="ruta">Ruta</label>
+  <select id="ruta" name="ruta" required>
+    <option value="">Selecciona una ruta</option>
+    {% for r in rutas %}
+      {% set idx = loop.index0|string %}
+      <option value="{{ idx }}" {{ 'selected' if idx == ruta_idx }}>
+        {{ r.nombre_ruta }} · {{ r.nombre_municipio }}, {{ r.nombre_estado }}
+      </option>
+    {% endfor %}
+  </select>
+
+  <label for="categoria">Categoría comercial</label>
+  <select id="categoria" name="categoria" required>
+    <option value="">Selecciona una categoría</option>
+    {% for c in categorias %}
+      <option value="{{ c }}" {{ 'selected' if c == categoria }}>{{ c }}</option>
+    {% endfor %}
+  </select>
+
+  <fieldset>
+    <legend>Punto de partida</legend>
+    <label>
+      <input type="radio" name="partida" value="inicio"
+             {{ 'checked' if partida == 'inicio' }}>
+      Inicio de la ruta
+    </label>
+    <label>
+      <input type="radio" name="partida" value="actual"
+             {{ 'checked' if partida == 'actual' }}>
+      Mi posición actual
+    </label>
+
+    <label for="latitud">Latitud actual</label>
+    <input id="latitud" name="latitud" type="number" step="any"
+           min="-90" max="90" value="{{ latitud }}">
+
+    <label for="longitud">Longitud actual</label>
+    <input id="longitud" name="longitud" type="number" step="any"
+           min="-180" max="180" value="{{ longitud }}">
+  </fieldset>
+
+  <button type="submit">Consultar servicios</button>
+</form>
+
+{% if ruta and categoria %}
+  <h2>
+    Servicios encontrados a lo largo de la ruta
+    ({{ servicios|length }})
+  </h2>
+  <p>
+    Ruta: {{ ruta.nombre_ruta }} · {{ ruta.nombre_municipio }},
+    {{ ruta.nombre_estado }}
+  </p>
+
+  {% if punto_partida %}
+    <p>Punto usado para el cálculo: {{ punto_partida }}</p>
+  {% endif %}
+
+  <section aria-labelledby="mapa-titulo">
+    <h3 id="mapa-titulo">Mapa esquemático de la ruta y los servicios</h3>
+    <svg id="mapa-rc03" viewBox="0 0 800 360"
+         role="img" aria-label="Puntos de la ruta y servicios encontrados"></svg>
+    <p>La línea conecta los puntos georreferenciados según el orden de la ruta.</p>
+  </section>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Servicio</th>
+        <th>Categoría</th>
+        <th>Horario</th>
+        <th>Hito cercano</th>
+        <th>Llegada estimada (horas)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in servicios %}
+        <tr>
+          <td>{{ s.nombre_servicio }}</td>
+          <td>{{ s.categoria_comercial }}</td>
+          <td>{{ s.horario or 'Horario no registrado' }}</td>
+          <td>
+            {{ s.nombre_hito }} · {{ s.nombre_parroquia }},
+            {{ s.nombre_municipio }}
+          </td>
+          <td>{{ "%.2f"|format(s.llegada_horas) }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5">No se encontraron servicios para estos filtros.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <aside>
+    <h3>Cómo se estima la llegada</h3>
+    <p>
+      Se prorratea la duración total de la ruta por la posición secuencial
+      del hito de servicio entre los puntos de la ruta. Desde una posición
+      actual se usa el hito de la ruta más cercano, calculado con latitud
+      y longitud. El resultado se expresa en horas y es una estimación,
+      no un tiempo de navegación en calles.
+    </p>
+  </aside>
+
+  <script>
+    (() => {
+      const data = {{ mapa|tojson }};
+      const svg = document.getElementById("mapa-rc03");
+      const ns = "http://www.w3.org/2000/svg";
+      const all = [...data.puntos, ...data.servicios];
+      if (!all.length) {
+        svg.textContent = "No hay coordenadas disponibles para mostrar.";
+        return;
+      }
+
+      const lats = all.map(p => p.latitud);
+      const lons = all.map(p => p.longitud);
+      const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+      const minLon = Math.min(...lons), maxLon = Math.max(...lons);
+      const x = lon => 30 + (maxLon === minLon ? 0.5 :
+        (lon - minLon) / (maxLon - minLon)) * 740;
+      const y = lat => 330 - (maxLat === minLat ? 0.5 :
+        (lat - minLat) / (maxLat - minLat)) * 300;
+
+      const ruta = data.puntos
+        .map(p => `${x(p.longitud)},${y(p.latitud)}`)
+        .join(" ");
+      if (ruta) {
+        const linea = document.createElementNS(ns, "polyline");
+        linea.setAttribute("points", ruta);
+        linea.setAttribute("fill", "none");
+        linea.setAttribute("stroke", "#3567a8");
+        linea.setAttribute("stroke-width", "4");
+        svg.appendChild(linea);
+      }
+
+      for (const [lista, color] of [
+        [data.puntos, "#3567a8"],
+        [data.servicios, "#d84a3a"]
+      ]) {
+        for (const punto of lista) {
+          const marca = document.createElementNS(ns, "circle");
+          marca.setAttribute("cx", x(punto.longitud));
+          marca.setAttribute("cy", y(punto.latitud));
+          marca.setAttribute("r", lista === data.servicios ? "7" : "4");
+          marca.setAttribute("fill", color);
+
+          const titulo = document.createElementNS(ns, "title");
+          titulo.textContent = punto.nombre || punto.tipo || "Punto de ruta";
+          marca.appendChild(titulo);
+          svg.appendChild(marca);
+        }
+      }
+    })();
+  </script>
+{% endif %}
+{% endblock %}

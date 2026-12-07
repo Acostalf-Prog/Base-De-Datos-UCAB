@@ -16,7 +16,10 @@ def rol_actual():
         abort(401, description="Debe iniciar sesión.")
 
     rol = session.get("rol")
-    return rol if rol in config.CUENTAS else None
+    if not isinstance(rol, str) or rol not in config.CUENTAS:
+        abort(401, description="La sesión no tiene un rol válido.")
+
+    return rol
 
 
 def requiere_rol(*roles):

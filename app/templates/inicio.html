@@ -9,6 +9,7 @@
   <a href="/bloque1/hitos">Bloque 1</a>
   <a href="/bloque2/rutas">Bloque 2</a>
   <a href="/bloque3/">Bloque 3</a>
+  <a href="{{ url_for('bloque3.registro_comercio') }}">Registrar comercio</a>
 </nav>
 
 {% if session.get('id_cuenta') %}

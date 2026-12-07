@@ -5,6 +5,9 @@
 {% block contenido %}
 <nav aria-label="Secciones del Bloque 3">
   <a href="{{ url_for('bloque3.inicio') }}">Inicio del Bloque 3</a>
+  {% if rol == 'visitante' %}
+    <a href="{{ url_for('bloque3.reporte_rc03') }}">Servicios por ruta · RC-03</a>
+  {% endif %}
 </nav>
 {% block contenido_bloque3 %}{% endblock %}
 {% endblock %}
