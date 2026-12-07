@@ -54,9 +54,9 @@ BEGIN
          q'[SELECT COUNT(*) FROM v_b1_violaciones WHERE regla = 'RR-09']', 0);
   contar('V_B1_VIOLACIONES completa en cero (RR-02, RR-33, RR-08, RR-09)',
          'SELECT COUNT(*) FROM v_b1_violaciones', 0);
-  contar('hay 48 evaluaciones (42 de hitos y 6 de rutas)', 'SELECT COUNT(*) FROM evaluacion', 48);
-  contar('hay 6 evaluaciones de rutas',
-         'SELECT COUNT(*) FROM evaluacion e JOIN ruta r ON r.id_objeto_evaluable = e.id_objeto_evaluable', 6);
+  contar('hay 57 evaluaciones (42 de hitos y 15 de rutas)', 'SELECT COUNT(*) FROM evaluacion', 57);
+  contar('hay 15 evaluaciones de rutas',
+         'SELECT COUNT(*) FROM evaluacion e JOIN ruta r ON r.id_objeto_evaluable = e.id_objeto_evaluable', 15);
   contar('la marca de cada evaluación coincide con la derivada por la función',
          'SELECT COUNT(*) FROM evaluacion e WHERE e.marca_verificacion <> fn_respaldo_evaluacion(e.tipo_documento, e.numero_documento, e.id_objeto_evaluable)', 0);
   contar('el trigger está habilitado',
@@ -71,7 +71,7 @@ DECLARE
   v_ok PLS_INTEGER := 0; v_mal PLS_INTEGER := 0;
   v_casco ruta.id_objeto_evaluable%TYPE;
   v_centro ruta.id_objeto_evaluable%TYPE;
-  v_panteon hito.id_objeto_evaluable%TYPE;
+  v_guipuzcoana hito.id_objeto_evaluable%TYPE;
   v_plaza hito.id_objeto_evaluable%TYPE;
   v_marca evaluacion.marca_verificacion%TYPE;
   PROCEDURE chequear(p_titulo VARCHAR2, p_cumple BOOLEAN, p_detalle VARCHAR2 DEFAULT NULL) IS
@@ -93,7 +93,7 @@ DECLARE
 BEGIN
   SELECT id_objeto_evaluable INTO v_casco  FROM ruta WHERE nombre_ruta = 'Casco Histórico';
   SELECT id_objeto_evaluable INTO v_centro FROM ruta WHERE nombre_ruta = 'Ruta Centro Accesible';
-  SELECT id_objeto_evaluable INTO v_panteon FROM hito WHERE nombre_hito = 'Panteón Nacional';
+  SELECT id_objeto_evaluable INTO v_guipuzcoana FROM hito WHERE nombre_hito = 'Casa Guipuzcoana';
   SELECT id_objeto_evaluable INTO v_plaza   FROM hito WHERE nombre_hito = 'Plaza Bolívar de Caracas';
 
   -- RR-09 sobre una ruta con recorrido completado: la marca queda en 1 aunque se intente enviar 0
@@ -108,14 +108,14 @@ BEGIN
   chequear('hito con paso en recorrido completado -> marca 1',
            insertar('RES-T003', 'cédula', 'V-28456123', v_plaza, 0) = 1);
   ROLLBACK;
-  -- RR-09 sobre un hito con paso en un recorrido no completado
+  -- RR-09 sobre un hito con paso únicamente en un recorrido no completado (P-89451230, Ruta Centro Accesible)
   chequear('hito con paso en recorrido no completado -> marca 0',
-           insertar('RES-T004', 'cédula', 'V-19876543', v_plaza, 1) = 0);
+           insertar('RES-T004', 'pasaporte', 'P-89451230', v_plaza, 1) = 0);
   ROLLBACK;
 
   -- RR-08: sin recorrido ni paso, se rechaza con ORA-20008
   BEGIN
-    v_marca := insertar('RES-T005', 'cédula', 'V-28456123', v_panteon, 1);
+    v_marca := insertar('RES-T005', 'cédula', 'V-28456123', v_guipuzcoana, 1);
     chequear('hito que el visitante nunca visitó -> se rechaza', FALSE, 'la evaluación se aceptó');
   EXCEPTION WHEN OTHERS THEN
     chequear('hito que el visitante nunca visitó -> se rechaza con ORA-20008', SQLCODE = -20008, SQLERRM);

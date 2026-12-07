@@ -12,9 +12,10 @@
 --         marca_verificacion = 1  ->  recorrido COMPLETADO sobre «Casco Histórico» (RR-09)
 --         marca_verificacion = 0  ->  recorrido NO completado sobre «Ruta Centro Accesible»
 --      Así toda evaluación sembrada cumple RR-08 y conserva la marca que ya tenía.
---   2. Agrega 2 recorridos adicionales y 6 evaluaciones sobre las dos rutas del catálogo de
---      prueba, para poder mostrar el reporte RC-04 con una ruta bien valorada (Casco Histórico)
---      y una de baja valoración (Ruta Centro Accesible).
+--   2. Agrega 2 recorridos adicionales y 15 evaluaciones de rutas: 6 sobre «Casco Histórico» y
+--      «Ruta Centro Accesible» (una bien valorada y una de baja valoración, para el reporte RC-04) y
+--      9 sobre otras rutas, respaldadas por los recorridos que siembra pablo/05_pablo_datos.sql.
+--      Requiere las 18 rutas y los recorridos de ese script.
 --
 -- Limitación de los datos de prueba: el catálogo de prueba tiene solo dos rutas, y un recorrido
 -- pertenece siempre a una ruta. Los recorridos de historial se asocian a esas dos rutas aunque
@@ -46,11 +47,12 @@ DECLARE
   END paso_plaza;
 
   PROCEDURE evaluar_ruta(p_codigo VARCHAR2, p_fecha DATE, p_tipo VARCHAR2, p_num VARCHAR2, p_ruta VARCHAR2,
-                         p_cal NUMBER, p_seg NUMBER, p_marca NUMBER, p_opinion VARCHAR2) IS
+                         p_cal NUMBER, p_seg NUMBER, p_marca NUMBER, p_opinion VARCHAR2,
+                         p_estado VARCHAR2 DEFAULT 'Distrito Capital', p_municipio VARCHAR2 DEFAULT 'Libertador') IS
     v_obj ruta.id_objeto_evaluable%TYPE;
   BEGIN
     SELECT id_objeto_evaluable INTO v_obj FROM ruta
-     WHERE nombre_estado = c_estado AND nombre_municipio = c_municipio AND nombre_ruta = p_ruta;
+     WHERE nombre_estado = p_estado AND nombre_municipio = p_municipio AND nombre_ruta = p_ruta;
     INSERT INTO evaluacion (codigo_resena, fecha_emision, opinion, marca_verificacion, calificacion,
                             seguridad_percibida, tipo_documento, numero_documento, id_objeto_evaluable)
     VALUES (p_codigo, p_fecha, p_opinion, p_marca, p_cal, p_seg, p_tipo, p_num, v_obj);
@@ -95,7 +97,28 @@ BEGIN
   evaluar_ruta('RES-0048', TRUNC(SYSDATE) - 14, 'pasaporte', 'P-89451230', c_centro, 2, 3, 0,
                'Solo llegué a la plaza: poca señalización y no recomendable para visitantes con silla de ruedas.');
 
-  DBMS_OUTPUT.PUT_LINE('Pasos de historial registrados: ' || v_pasos || ' · evaluaciones de ruta: 6');
+  -- Evaluaciones de otras rutas, respaldadas por los recorridos que siembra pablo/05_pablo_datos.sql
+  -- (cada visitante evalúa una ruta que Pablo registró como recorrida por él).
+  evaluar_ruta('RES-0049', TRUNC(SYSDATE) - 17, 'cédula',    'V-28456123', 'Ruta Patrimonial Norte', 5, 5, 1,
+               'Recorrido muy completo por el norte de Caracas: Panteón y Quinta de Anauco impecables.');
+  evaluar_ruta('RES-0050', TRUNC(SYSDATE) - 11, 'cédula',    'V-19876543', 'Paseo Urbano Altamira', 4, 4, 1,
+               'Paseo corto y agradable, bien iluminado al caer la tarde.', 'Miranda', 'Chacao');
+  evaluar_ruta('RES-0051', TRUNC(SYSDATE) - 6,  'cédula',    'V-28456123', 'Ruta Histórica de Valencia', 4, 3, 1,
+               'Buena ruta histórica; el tramo central tiene mucho tráfico.', 'Carabobo', 'Valencia');
+  evaluar_ruta('RES-0052', TRUNC(SYSDATE) - 9,  'cédula',    'V-19876543', 'Circuito Religioso de Caracas', 5, 4, 1,
+               'Circuito muy bien organizado, con iglesias y santuarios de gran valor.');
+  evaluar_ruta('RES-0053', TRUNC(SYSDATE) - 5,  'cédula',    'V-19876543', 'Peregrinación y Centro Larense', 4, 4, 1,
+               'Recorrido tranquilo y bien señalizado hasta el santuario.', 'Lara', 'Iribarren');
+  evaluar_ruta('RES-0054', TRUNC(SYSDATE) - 13, 'pasaporte', 'P-89451230', 'Cumbre y Casco Merideño', 5, 4, 1,
+               'Vistas espectaculares y un casco histórico encantador. Llevar abrigo.', 'Mérida', 'Libertador');
+  evaluar_ruta('RES-0055', TRUNC(SYSDATE) - 8,  'pasaporte', 'P-89451230', 'Sendero de los Chorros', 4, 3, 1,
+               'Sendero hermoso; un escalón de piedra estaba suelto en el tramo 2.', 'Mérida', 'Libertador');
+  evaluar_ruta('RES-0056', TRUNC(SYSDATE) - 4,  'pasaporte', 'P-89451230', 'Patrimonio y Médanos de Coro', 3, 3, 1,
+               'Paisaje único, aunque hace mucho calor y falta sombra en los médanos.', 'Falcón', 'Miranda');
+  evaluar_ruta('RES-0057', TRUNC(SYSDATE) - 2,  'pasaporte', 'P-89451230', 'Ruta Tradicional de El Hatillo', 3, 2, 0,
+               'Solo llegué hasta la plaza; la ruta carece de señalización y de acceso para vehículos adaptados.', 'Miranda', 'El Hatillo');
+
+  DBMS_OUTPUT.PUT_LINE('Pasos de historial registrados: ' || v_pasos || ' · evaluaciones de ruta: 15');
 END;
 /
 

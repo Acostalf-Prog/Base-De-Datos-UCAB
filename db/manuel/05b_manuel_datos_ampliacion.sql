@@ -14,6 +14,7 @@
 --   * 10 anclajes de RA nuevos    -> 19 anclajes en total
 --   * 42 evaluaciones             -> al menos una por hito (3 visitantes del Bloque 3)
 --   * 28 custodias                -> instituciones del Bloque 3 (nacional, estadal, municipal)
+--   * 25 puntos de ruta y 3 elementos afectables asignados a hitos (exigidos por pablo/05_pablo_datos.sql)
 --
 -- Los hitos se registran con PKG_HITO.REGISTRAR, de modo que se aplican las reglas
 -- RR-02 y RR-33 igual que en la aplicación. Las coordenadas, horarios y reseñas son
@@ -172,6 +173,71 @@ INSERT INTO custodia (nombre_estado, nombre_municipio, nombre_parroquia, nombre_
   VALUES ('Distrito Capital', 'Libertador', 'Santa Teresa', 'Basílica de Santa Teresa', 'G-20009012-3');
 INSERT INTO custodia (nombre_estado, nombre_municipio, nombre_parroquia, nombre_hito, rif_institucion)
   VALUES ('Distrito Capital', 'Libertador', 'San Bernardino', 'Quinta de Anauco', 'G-20009012-3');
+
+-- ---------- 4b. Integración con el Bloque 2: puntos de ruta y elementos afectables de los hitos ----------
+-- Pablo reserva en pablo/05_pablo_puntos_hito.sql (que run_all.sql ejecuta ANTES de los datos del
+-- Bloque 1) los puntos de ruta 2101-2103 y 2111-2135 y los elementos afectables 2251-2253, y su
+-- pablo/05_pablo_datos.sql EXIGE que estén asignados a los hitos de abajo (si no, se detiene con
+-- ORA-20001 y no carga el Bloque 2). Los puntos 2101-2103 los asigna 05_manuel_datos.sql.
+--   * punto de ruta  -> permite que una ruta (COMPONE) incluya el hito.
+--   * elemento afectable -> permite que una incidencia (Bloque 2) afecte al hito (RR-18, RR-21).
+DECLARE
+  v_puntos    PLS_INTEGER := 0;
+  v_elementos PLS_INTEGER := 0;
+  PROCEDURE punto(p_estado VARCHAR2, p_municipio VARCHAR2, p_parroquia VARCHAR2, p_hito VARCHAR2, p_id NUMBER) IS
+  BEGIN
+    UPDATE hito SET id_punto_de_ruta = p_id
+     WHERE nombre_estado = p_estado AND nombre_municipio = p_municipio
+       AND nombre_parroquia = p_parroquia AND nombre_hito = p_hito;
+    IF SQL%ROWCOUNT <> 1 THEN
+      RAISE_APPLICATION_ERROR(-20001, 'No se pudo asignar el punto ' || p_id || ' al hito «' || p_hito || '».');
+    END IF;
+    v_puntos := v_puntos + 1;
+  END punto;
+  PROCEDURE elemento(p_estado VARCHAR2, p_municipio VARCHAR2, p_parroquia VARCHAR2, p_hito VARCHAR2, p_id NUMBER) IS
+  BEGIN
+    UPDATE hito SET id_elemento_afectable = p_id
+     WHERE nombre_estado = p_estado AND nombre_municipio = p_municipio
+       AND nombre_parroquia = p_parroquia AND nombre_hito = p_hito;
+    IF SQL%ROWCOUNT <> 1 THEN
+      RAISE_APPLICATION_ERROR(-20001, 'No se pudo asignar el elemento afectable ' || p_id || ' al hito «' || p_hito || '».');
+    END IF;
+    v_elementos := v_elementos + 1;
+  END elemento;
+BEGIN
+  punto('Distrito Capital', 'Libertador', 'Altagracia', 'Panteón Nacional', 2111);
+  punto('Distrito Capital', 'Libertador', 'Santa Teresa', 'Basílica de Santa Teresa', 2112);
+  punto('Distrito Capital', 'Libertador', 'San Bernardino', 'Quinta de Anauco', 2113);
+  punto('Miranda', 'Chacao', 'Chacao', 'Plaza Francia de Altamira', 2114);
+  punto('Miranda', 'Sucre', 'Petare', 'Casco histórico de Petare', 2115);
+  punto('Miranda', 'El Hatillo', 'El Hatillo', 'Plaza Bolívar de El Hatillo', 2116);
+  punto('Mérida', 'Libertador', 'Sagrario', 'Catedral de Mérida', 2117);
+  punto('Mérida', 'Libertador', 'Sagrario', 'Plaza Bolívar de Mérida', 2118);
+  punto('Mérida', 'Libertador', 'Milla', 'Parque Los Chorros de Milla', 2119);
+  punto('Falcón', 'Miranda', 'San Antonio', 'Casco histórico de Coro', 2120);
+  punto('Falcón', 'Miranda', 'San Antonio', 'Parque Nacional Los Médanos de Coro', 2121);
+  punto('Carabobo', 'Valencia', 'Catedral', 'Catedral de Valencia', 2122);
+  punto('Carabobo', 'Valencia', 'Catedral', 'Plaza Bolívar de Valencia', 2123);
+  punto('Carabobo', 'Valencia', 'Negro Primero', 'Campo de Carabobo', 2124);
+  punto('Lara', 'Iribarren', 'Catedral', 'Plaza Bolívar de Barquisimeto', 2125);
+  punto('Lara', 'Iribarren', 'Santa Rosa', 'Santuario de la Divina Pastora', 2126);
+  punto('Zulia', 'Maracaibo', 'Chiquinquirá', 'Basílica de Nuestra Señora de Chiquinquirá', 2127);
+  punto('Zulia', 'Maracaibo', 'Bolívar', 'Teatro Baralt', 2128);
+  punto('Nueva Esparta', 'Arismendi', 'Sin parroquia', 'Catedral de La Asunción', 2129);
+  punto('Nueva Esparta', 'Arismendi', 'Sin parroquia', 'Castillo de Santa Rosa', 2130);
+  punto('Bolívar', 'Caroní', 'Cachamay', 'Parque Cachamay', 2131);
+  punto('Aragua', 'Girardot', 'Urbana Madre María de San José', 'Plaza Bolívar de Maracay', 2132);
+  punto('Aragua', 'Girardot', 'No Urbana Choroní', 'Pueblo de Choroní', 2133);
+  punto('La Guaira', 'Vargas', 'La Guaira', 'Casa Guipuzcoana', 2134);
+  punto('Sucre', 'Sucre', 'Altagracia', 'Castillo de San Antonio de la Eminencia', 2135);
+  elemento('Mérida', 'Libertador', 'Sagrario', 'Plaza Bolívar de Mérida', 2251);
+  elemento('La Guaira', 'Vargas', 'La Guaira', 'Casa Guipuzcoana', 2252);
+  elemento('Sucre', 'Sucre', 'Altagracia', 'Castillo de San Antonio de la Eminencia', 2253);
+  DBMS_OUTPUT.PUT_LINE('Integración con el Bloque 2: ' || v_puntos || ' puntos de ruta y ' || v_elementos || ' elementos afectables asignados.');
+END;
+/
+
+COMMIT;
 
 -- ---------- 5. Evaluaciones (requiere los visitantes de alonso/05) ----------
 -- El objeto evaluable se resuelve por la clave completa del hito; si el hito no existe,

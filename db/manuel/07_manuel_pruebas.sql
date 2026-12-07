@@ -2,7 +2,8 @@
 -- RutasVenezuela · Segunda Entrega · Sistemas de Bases de Datos (UCAB)
 -- Script 07 · Pruebas de las restricciones del Bloque 1
 -- Autoría: Manuel Enrique De Ponte
--- Ejecutar DESPUÉS de los scripts 01, 04 y 05 (y 90).
+-- Ejecutar DESPUÉS de los scripts 01, 04 y 05 (y 90), de pablo/05_pablo_datos.sql y de 91 (la prueba RR-07
+-- de la evaluación usa un recorrido sembrado por Pablo y el trigger de RR-08).
 -- Cada prueba intenta una operación INVÁLIDA y comprueba que la base de datos la rechaza
 -- con el error esperado. Al final se prueban operaciones VÁLIDAS.
 -- Resultado esperado: todas las líneas empiezan por «OK» y el resumen indica 0 fallos.
@@ -90,10 +91,13 @@ BEGIN
        VALUES ('Distrito Capital', 'Libertador', 'Catedral', 'Plaza Bolívar de Caracas', 10.506100, -66.914600, 1.50, 10, 0, 0, 'recursos/ra/otro.glb', 20, 1)]',
     'PK_ANCLAJE_DE_RA');
 
-  -- RR-07 Escala de la evaluación (se comprueba la regla de la tabla; el visitante aún no importa)
+  -- RR-07 Escala de la evaluación. Desde el script 91 el trigger de RR-08 se ejecuta ANTES que las
+  -- restricciones de la tabla, así que la prueba usa una evaluación respaldada por un recorrido
+  -- (V-28456123 completó «Casco Histórico», sembrado por pablo/05_pablo_datos.sql) y solo la escala es inválida.
   probar('RR-07', 'calificación de 6 estrellas',
     q'[INSERT INTO evaluacion (codigo_resena, fecha_emision, opinion, marca_verificacion, calificacion, seguridad_percibida, tipo_documento, numero_documento, id_objeto_evaluable)
-       SELECT 'PRUEBA-01', SYSDATE, 'Prueba', 0, 6, 3, 'V', '00000000', MIN(id_objeto_evaluable) FROM objeto_evaluable]',
+       SELECT 'PRUEBA-01', SYSDATE, 'Prueba', 0, 6, 3, 'cédula', 'V-28456123', r.id_objeto_evaluable
+         FROM ruta r WHERE r.nombre_estado = 'Distrito Capital' AND r.nombre_municipio = 'Libertador' AND r.nombre_ruta = 'Casco Histórico']',
     'CK_EVALUACION_CALIFICACION');
 
   -- RR-02 Libre acceso y horario de visita

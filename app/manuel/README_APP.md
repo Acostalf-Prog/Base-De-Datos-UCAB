@@ -49,7 +49,7 @@ Tomados de la Entrega 1 (RC-04, M-04, CRUD-04, RR-07, RR-08 y RR-09):
 Los nombres son parte de la clave primaria de la que cuelgan los demás registros (hitos, rutas, vías) y Oracle no actualiza claves en cascada. Por eso «eliminar solo si no tiene dependientes» (Entrega 1) se aplica también al cambio de nombre. La aplicación lo comprueba antes y explica cuántos dependientes hay; la clave foránea de Oracle lo vuelve a exigir (ORA-02292). Las altas ignoran mayúsculas y tildes para evitar duplicados («Sucre» y «SUCRE»), y no admiten los caracteres `| ~ < > " \`, que otros módulos usan como separadores.
 
 ## Requisitos
-1. Contenedor `oracle-rutas` encendido, con los scripts 01, 04, 05, **05d y 91** (F-04) y 06 ejecutados (el 06 crea también la cuenta `APP_ADMINISTRADOR` de F-08). El 05d va después de los datos de Pablo y el 91 al final (el orden de ejecución está en la nota de integración de F-04).
+1. Contenedor `oracle-rutas` encendido, con los scripts 01, 04, 05, **05d y 91** (F-04) y 06 ejecutados (el 06 crea también la cuenta `APP_ADMINISTRADOR` de F-08). El 05d va después de los datos de Pablo (`pablo/05_pablo_datos.sql`) y el 91 al final. Orden de una reconstrucción completa: `run_all.sql` (que carga los scripts 01 a 05 de los tres integrantes), luego `manuel/05d_manuel_recorridos_evaluaciones.sql` y `manuel/91_manuel_rr08_rr09.sql`, después los tres scripts 06 como `SYSTEM` y, por último, los scripts de prueba 07, 08 y 10.
 2. Python 3.11 o superior.
 
 ## Ejecución (Windows PowerShell)
@@ -83,6 +83,6 @@ Abrir http://127.0.0.1:5000. Para detener el servidor: Ctrl + C.
 ## Pruebas
 `python tests/prueba_f01.py` (no necesita Oracle): rutas, permisos por rol, CSRF, listas blancas, mensajes de error, firma de `PKG_HITO`, validación de entradas y contraste numérico de la fórmula de distancia (F-05), y permisos, validaciones y borrado sin dependientes (F-08), y lectura, publicación, paginación, orden y permisos de las evaluaciones (F-04).
 `10_manuel_f04_evaluaciones.sql` (en Oracle): comprueba el trigger de RR-08/RR-09, los promedios del reporte y los privilegios por rol.
-`python tests/prueba_f04_sql.py` (no necesita Oracle): ejecuta, en SQLite, las consultas reales de `FN_RESPALDO_EVALUACION` (script 91) sobre los datos de los scripts 05b, 05 de Pablo y 05d, y comprueba RR-08 y RR-09 para las 42 evaluaciones de hitos y las 6 de rutas, más los promedios del reporte.
+`python tests/prueba_f04_sql.py` (no necesita Oracle): ejecuta, en SQLite, las consultas reales de `FN_RESPALDO_EVALUACION` (script 91) sobre los datos reales de los scripts 05b, 05d y el 05 de Pablo (los lee del repositorio), y comprueba RR-08 y RR-09 para las 42 evaluaciones de hitos y las 15 de rutas, el contrato de puntos de ruta y elementos afectables que exige el script de Pablo, y los promedios del reporte.
 `python tests/prueba_f08_sql.py` (no necesita Oracle; requiere `sqlglot`): ejecuta las consultas del observatorio, traducidas a SQLite, sobre un escenario armado a mano y contrasta cada resultado con valores calculados de forma independiente.
 `python tests/generar_09_f08.py`: regenera `db/manuel/09_manuel_f08_observatorio.sql` (datos de demostración y verificación en Oracle) a partir de las mismas consultas de la aplicación.
