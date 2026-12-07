@@ -26,12 +26,17 @@ ETIQUETAS_ROL = {
 }
 
 ROL_POR_DEFECTO = "visitante"
-SECRET_KEY = os.environ.get(
-    "RUTAS_SECRET_KEY",
-    "clave-de-desarrollo-rutas-2026",
-)
+SECRET_KEY = os.environ.get("RUTAS_SECRET_KEY")
+if not SECRET_KEY:
+    raise RuntimeError("Define RUTAS_SECRET_KEY antes de iniciar la aplicación.")
 
 TAMANOS_PAGINA = (10, 20, 50)
 PAGINA_POR_DEFECTO = 10
 TIEMPO_MAX_CONSULTA_MS = 15000
 TIEMPO_MAX_ESPERA_POOL_MS = 5000
+
+CUENTA_AUTENTICACION = "app_autenticacion"
+CLAVE_AUTENTICACION = os.environ.get(
+    "RUTAS_CLAVE_AUTENTICACION",
+    CLAVE_APP,
+)

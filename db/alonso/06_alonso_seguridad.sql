@@ -12,6 +12,7 @@ CREATE ROLE IF NOT EXISTS rol_institucion;
 CREATE ROLE IF NOT EXISTS rol_ente_turismo;
 CREATE ROLE IF NOT EXISTS rol_comercio;
 CREATE ROLE IF NOT EXISTS rol_guia;
+CREATE ROLE IF NOT EXISTS rol_autenticacion;
 
 -- ---------- 2. Privilegios sobre tablas del esquema RUTAS (Bloque 3) ----------
 
@@ -98,7 +99,8 @@ BEGIN
     SELECT 'APP_INSTITUCION' AS usr, 'ROL_INSTITUCION' AS rl FROM dual UNION ALL
     SELECT 'APP_ENTE'        AS usr, 'ROL_ENTE_TURISMO' AS rl FROM dual UNION ALL
     SELECT 'APP_COMERCIO'    AS usr, 'ROL_COMERCIO'    AS rl FROM dual UNION ALL
-    SELECT 'APP_GUIA'        AS usr, 'ROL_GUIA'        AS rl FROM dual
+    SELECT 'APP_GUIA'        AS usr, 'ROL_GUIA'        AS rl FROM dual UNION ALL
+    SELECT 'APP_AUTENTICACION' AS usr, 'ROL_AUTENTICACION' AS rl FROM dual
   ) LOOP
     BEGIN
       EXECUTE IMMEDIATE 'CREATE USER ' || u.usr || ' IDENTIFIED BY "' || '&CLAVE_DEMO' || '"';
@@ -191,8 +193,23 @@ GRANT SELECT ON rutas.vw_comercio_publico TO rol_institucion;
 GRANT SELECT ON rutas.vw_comercio_publico TO rol_ente_turismo;
 GRANT SELECT ON rutas.vw_comercio_publico TO rol_comercio;
 GRANT SELECT ON rutas.vw_comercio_publico TO rol_guia;
+GRANT SELECT ON rutas.cuenta_aplicacion TO rol_autenticacion;
 
 SELECT policy_name
 FROM all_policies
 WHERE object_owner = 'RUTAS'
   AND object_name = 'VISITANTE';
+
+SELECT owner, table_name, privilege, grantee
+FROM dba_tab_privs
+WHERE owner = 'RUTAS'
+  AND table_name = 'CUENTA_APLICACION'
+  AND grantee = 'ROL_AUTENTICACION';
+
+-- Hasta tener operaciones que validen la institución propietaria,
+-- bloquear el acceso directo a las tablas base.
+REVOKE SELECT, INSERT, UPDATE, DELETE
+  ON rutas.institucion FROM rol_institucion;
+
+REVOKE SELECT, INSERT, UPDATE, DELETE
+  ON rutas.funcionario_publico FROM rol_institucion;

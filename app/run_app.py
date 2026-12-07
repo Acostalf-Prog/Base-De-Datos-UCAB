@@ -57,10 +57,11 @@ def crear_app():
     )
 
     def rol_actual():
-        rol = session.get("rol", config.ROL_POR_DEFECTO)
-        if rol in config.CUENTAS:
-            return rol
-        return config.ROL_POR_DEFECTO
+        if "id_cuenta" not in session:
+            return config.ROL_POR_DEFECTO
+
+        rol = session.get("rol")
+        return rol if rol in config.CUENTAS else config.ROL_POR_DEFECTO
 
     def token_csrf():
         if "csrf" not in session:
@@ -93,26 +94,6 @@ def crear_app():
     @app.get("/")
     def inicio():
         return render_template("inicio.html")
-
-    @app.post("/rol")
-    def cambiar_rol():
-        nuevo = request.form.get("rol")
-
-        if nuevo in config.CUENTAS:
-            session["rol"] = nuevo
-            flash(
-                f"Ahora actúa como: "
-                f"{config.ETIQUETAS_ROL[nuevo]}",
-                "ok",
-            )
-
-        destino = request.form.get("next", "")
-        if not destino.startswith("/") or destino.startswith("//"):
-            destino = url_for("inicio")
-
-        return redirect(destino)
-
-    return app
 
 
 if __name__ == "__main__":

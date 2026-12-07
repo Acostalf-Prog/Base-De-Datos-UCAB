@@ -121,20 +121,6 @@ def error_400(exc):
 def inicio():
     return redirect(url_for("bloque1.hitos"))
 
-
-@bp.route("/rol", methods=["POST"])
-def cambiar_rol():
-    nuevo = request.form.get("rol")
-    if nuevo in config.CUENTAS:
-        session["rol"] = nuevo
-        flash(f"Ahora actúa como: {config.ETIQUETAS_ROL[nuevo]}. "
-              f"Oracle aplicará los privilegios de la cuenta {config.CUENTAS[nuevo].upper()}.", "ok")
-    destino = request.form.get("next", "")
-    if not destino.startswith("/") or destino.startswith("//"):
-        destino = url_for("bloque1.hitos")
-    return redirect(destino)
-
-
 # ---------------------------------------------------------------- listado
 
 def _leer_listado():

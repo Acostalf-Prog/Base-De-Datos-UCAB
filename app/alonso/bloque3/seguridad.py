@@ -12,10 +12,11 @@ import config
 
 
 def rol_actual():
-    rol = session.get("rol", config.ROL_POR_DEFECTO)
-    if rol in config.CUENTAS:
-        return rol
-    return config.ROL_POR_DEFECTO
+    if "id_cuenta" not in session:
+        abort(401, description="Debe iniciar sesión.")
+
+    rol = session.get("rol")
+    return rol if rol in config.CUENTAS else None
 
 
 def requiere_rol(*roles):
