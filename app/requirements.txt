@@ -1,0 +1,5 @@
+# Dependencias de la aplicacion integrada RutasVenezuela (Python 3.10 o superior)
+# Instalar:  python -m pip install -r requirements.txt
+Flask>=3.0
+Werkzeug>=3.0
+oracledb>=2.0
