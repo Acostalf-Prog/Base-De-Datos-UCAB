@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Actores y economía local{% endblock %}</title>
+</head>
+<body>
+  {% block contenido %}
+  <h1>Actores y economía local</h1>
+
+  <p>
+    Módulo F-03, F-07 y F-10:
+    comercios e instituciones, experiencias y credenciales,
+    visitantes y guías.
+  </p>
+
+  <nav>
+    <a href="{{ url_for('bloque3.inicio') }}">Inicio</a>
+    <a href="#">Comercios e instituciones</a>
+    <a href="#">Experiencias y credenciales</a>
+    <a href="#">Visitantes y guías</a>
+    <a href="#">Reportes</a>
+  </nav>
+
+  <p><strong>Actor activo:</strong> {{ rol }}</p>
+  {% endblock %}
+</body>
+</html>

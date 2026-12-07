@@ -1,0 +1,103 @@
+"""
+Acceso a Oracle para el Bloque 3.
+
+Utiliza una cuenta independiente por actor. Todas las consultas usan variables
+enlazadas y las transacciones hacen COMMIT o ROLLBACK de forma explícita.
+"""
+
+import oracledb
+
+import config
+
+_pools = {}
+
+
+def _preparar_sesion(conexion, _etiqueta):
+    with conexion.cursor() as cur:
+        cur.execute(
+            f"ALTER SESSION SET CURRENT_SCHEMA = {config.ESQUEMA}"
+        )
+
+    conexion.call_timeout = getattr(
+        config,
+        "TIEMPO_MAX_CONSULTA_MS",
+        15000,
+    )
+
+
+def _pool(rol):
+    if rol not in config.CUENTAS:
+        raise ValueError(f"Rol desconocido: {rol!r}")
+
+    if rol not in _pools:
+        _pools[rol] = oracledb.create_pool(
+            user=config.CUENTAS[rol],
+            password=config.CLAVE_APP,
+            dsn=config.DSN,
+            min=1,
+            max=4,
+            increment=1,
+            session_callback=_preparar_sesion,
+            getmode=oracledb.POOL_GETMODE_TIMEDWAIT,
+            wait_timeout=getattr(
+                config,
+                "TIEMPO_MAX_ESPERA_POOL_MS",
+                5000,
+            ),
+        )
+
+    return _pools[rol]
+
+
+def consultar(rol, sql, binds=None):
+    """Ejecuta un SELECT y devuelve una lista de diccionarios."""
+    with _pool(rol).acquire() as conexion:
+        with conexion.cursor() as cur:
+            cur.execute(sql, binds or {})
+            columnas = [
+                columna[0].lower()
+                for columna in cur.description
+            ]
+            cur.rowfactory = lambda *valores: dict(
+                zip(columnas, valores)
+            )
+            return cur.fetchall()
+
+
+def consultar_una(rol, sql, binds=None):
+    """Ejecuta un SELECT y devuelve la primera fila o None."""
+    filas = consultar(rol, sql, binds)
+    return filas[0] if filas else None
+
+
+def ejecutar(rol, sentencias):
+    """
+    Ejecuta varias sentencias en una única transacción.
+
+    sentencias: lista de tuplas (sql, binds).
+    """
+    with _pool(rol).acquire() as conexion:
+        try:
+            afectadas = []
+
+            with conexion.cursor() as cur:
+                for sql, binds in sentencias:
+                    cur.execute(sql, binds or {})
+                    afectadas.append(cur.rowcount)
+
+            conexion.commit()
+            return afectadas
+        except Exception:
+            conexion.rollback()
+            raise
+
+
+def cerrar_todo():
+    """Cierra todos los pools al finalizar la aplicación."""
+    for pool in _pools.values():
+        try:
+            pool.close(force=True)
+        except Exception:
+            pass
+
+    _pools.clear()
