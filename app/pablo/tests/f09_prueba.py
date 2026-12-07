@@ -123,6 +123,7 @@ app.config["TESTING"] = True
 def cliente(rol="visitante"):
     cliente = app.test_client()
     with cliente.session_transaction() as sesion:
+        sesion["id_cuenta"] = 1
         sesion["rol"] = rol
         sesion["csrf"] = "test-csrf-token"
         token = sesion["csrf"]
@@ -132,6 +133,8 @@ def cliente(rol="visitante"):
 
 def main():
     global ESCENARIO, ESTADO_INCIDENCIA
+
+    assert app.test_client().get("/incidencias").status_code == 401
 
     c, _ = cliente()
     for escenario, etiqueta in (

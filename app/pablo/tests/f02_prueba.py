@@ -86,9 +86,11 @@ app.config["TESTING"] = True
 
 def cliente(rol="visitante"):
     c = app.test_client()
+    with c.session_transaction() as s:
+        s["id_cuenta"] = 1
+        s["rol"] = rol
     c.get("/rutas")
     with c.session_transaction() as s:
-        s["rol"] = rol
         token = s["csrf"]
     LOG.clear()
     return c, token
@@ -109,7 +111,15 @@ def main():
     with app_con_prefijo.test_request_context():
         assert url_for("bloque2.rutas") == "/b2/rutas"
         assert url_for("bloque2.api_municipios") == "/b2/api/municipios"
-    respuesta = app_con_prefijo.test_client().get("/b2/rutas")
+    c_prefijo = app_con_prefijo.test_client()
+    assert c_prefijo.get("/b2/rutas").status_code == 401
+    with c_prefijo.session_transaction() as s:
+        s["id_cuenta"] = 1
+        s["rol"] = "invalido"
+    assert c_prefijo.get("/b2/rutas").status_code == 401
+    with c_prefijo.session_transaction() as s:
+        s["rol"] = "visitante"
+    respuesta = c_prefijo.get("/b2/rutas")
     assert respuesta.status_code == 200
     assert 'href="/b2/reporte/rc-02"' in respuesta.get_data(as_text=True)
 

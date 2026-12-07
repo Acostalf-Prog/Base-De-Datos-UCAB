@@ -12,7 +12,7 @@ import config
 from . import bp
 from . import f02_consultas as q
 from .errores import mensaje_amigable
-from .seguridad import rol_actual, requiere_rol, token_csrf, verificar_csrf
+from .seguridad import rol_actual, rol_sesion, requiere_rol, token_csrf, verificar_csrf
 
 FILTROS = ("q", "estado", "municipio", "categoria")
 
@@ -28,7 +28,7 @@ def b2_contexto():
                 args[clave] = valor
         return url_for(endpoint or request.endpoint, **args)
     return {"b2": {
-        "rol": rol_actual(), "etiquetas_rol": config.ETIQUETAS_ROL,
+        "rol": rol_sesion(), "etiquetas_rol": config.ETIQUETAS_ROL,
         "csrf_token": token_csrf, "url_con": url_con,
     }}
 
@@ -73,6 +73,20 @@ def error_oracle(exc):
 def error_404(_exc):
     return render_template("bloque2/error.html", mensaje="La ruta solicitada no existe.",
                            tipo="error"), 404
+
+
+@bp.errorhandler(401)
+def error_401(exc):
+    return render_template("bloque2/error.html",
+                           mensaje=getattr(exc, "description", "Debe iniciar sesión."),
+                           tipo="permiso"), 401
+
+
+@bp.errorhandler(403)
+def error_403(exc):
+    return render_template("bloque2/error.html",
+                           mensaje=getattr(exc, "description", "Acceso no permitido."),
+                           tipo="permiso"), 403
 
 
 @bp.errorhandler(400)

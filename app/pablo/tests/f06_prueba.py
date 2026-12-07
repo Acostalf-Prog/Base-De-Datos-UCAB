@@ -95,6 +95,7 @@ app.config["TESTING"] = True
 def cliente(rol="visitante"):
     cliente = app.test_client()
     with cliente.session_transaction() as sesion:
+        sesion["id_cuenta"] = 1
         sesion["rol"] = rol
         sesion["csrf"] = "test-csrf-token"
         token = sesion["csrf"]
@@ -103,6 +104,7 @@ def cliente(rol="visitante"):
 
 
 def main():
+    assert app.test_client().get("/transbordos").status_code == 401
     c, _ = cliente()
     respuesta = c.get("/reporte/rc-06?ruta=" + CLAVE_RUTA)
     assert respuesta.status_code == 200

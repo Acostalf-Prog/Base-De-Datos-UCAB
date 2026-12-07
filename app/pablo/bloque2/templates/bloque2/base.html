@@ -18,7 +18,7 @@
       <a class="{{ 'activo' if request.endpoint == 'bloque2.reporte_rc09' }}" href="{{ url_for('bloque2.reporte_rc09') }}">Viabilidad · F-09</a>
       {% if b2.rol in ('institucion', 'ente') %}<a class="{{ 'activo' if request.endpoint == 'bloque2.incidencias' }}" href="{{ url_for('bloque2.incidencias') }}">Incidencias · F-09</a>{% endif %}
     </nav>
-    <span class="actor">Actor: <strong>{{ b2.etiquetas_rol.get(b2.rol, b2.rol) }}</strong></span>
+    {% if b2.rol %}<span class="actor">Actor: <strong>{{ b2.etiquetas_rol.get(b2.rol, b2.rol) }}</strong></span>{% else %}<span class="actor">Sin sesión iniciada</span>{% endif %}
   </div>
 </header>
 <main class="contenedor">

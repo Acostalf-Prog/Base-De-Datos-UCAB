@@ -7,9 +7,22 @@ from flask import abort, flash, redirect, request, session, url_for
 import config
 
 
+def rol_sesion():
+    """Rol de la sesion autenticada, o None si no hay sesion valida."""
+    if "id_cuenta" not in session:
+        return None
+    rol = session.get("rol")
+    return rol if isinstance(rol, str) and rol in config.CUENTAS else None
+
+
 def rol_actual():
-    rol = session.get("rol", config.ROL_POR_DEFECTO)
-    return rol if rol in config.CUENTAS else config.ROL_POR_DEFECTO
+    """Rol de la sesion autenticada; rechaza con 401 si falta sesion o rol valido."""
+    if "id_cuenta" not in session:
+        abort(401, description="Debe iniciar sesion.")
+    rol = session.get("rol")
+    if not isinstance(rol, str) or rol not in config.CUENTAS:
+        abort(401, description="La sesion no tiene un rol valido.")
+    return rol
 
 
 def requiere_rol(*roles):

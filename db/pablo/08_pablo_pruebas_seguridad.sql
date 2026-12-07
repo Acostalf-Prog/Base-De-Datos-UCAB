@@ -251,7 +251,7 @@ BEGIN
            'Distrito Capital', 'Libertador', 'Prueba seguridad Pablo',
            'calle', 'Asfalto', 'habilitada');
          pkg_b2_infraestructura.crear_tramo(
-           'Distrito Capital', 'Libertador', 'Prueba seguridad Pablo', 1);
+           'Distrito Capital', 'Libertador', 'Prueba seguridad Pablo', 2);
          pkg_b2_infraestructura.eliminar_via(
            'Distrito Capital', 'Libertador', 'Prueba seguridad Pablo');
          pkg_b2_infraestructura.crear_parada(
