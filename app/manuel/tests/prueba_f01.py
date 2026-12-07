@@ -245,11 +245,11 @@ def prueba(nombre):
 def cliente(rol="visitante"):
     c = app.test_client()
     guardado = dict(FALLAR); FALLAR.clear()
-    c.get("/hitos")                                    # crea la sesión y el token CSRF
-    FALLAR.update(guardado)
-    with c.session_transaction() as s:
+    with c.session_transaction() as s:                 # sesión autenticada (la escribe el inicio de sesión real)
+        s["id_cuenta"] = 1
         s["rol"] = rol
-        token = s["csrf"]
+        s["csrf"] = token = "token-de-prueba"          # el formulario real lo crea al dibujarse
+    FALLAR.update(guardado)
     LOG.clear()
     return c, token
 
@@ -331,20 +331,57 @@ def _():
     assert "Libre acceso" in texto and "Con horario" in texto
 
 
-@prueba("CSRF: un POST sin token se rechaza; con token funciona")
+@prueba("Sesión: sin inicio de sesión toda ruta responde 401 (nunca se asume «visitante») y la página de error se dibuja")
 def _():
-    c, token = cliente()
-    assert c.post("/rol", data={"rol": "institucion"}).status_code == 400
-    r = c.post("/rol", data={"rol": "institucion", "csrf": token, "next": "/hitos"})
-    assert r.status_code == 302
-    assert "Registrar hito" in c.get("/hitos").get_data(as_text=True)
+    c = app.test_client()
+    for ruta in ("/hitos", "/hitos.csv", "/evaluaciones", "/auditoria", "/observatorio", "/ra/cercanos"):
+        r = c.get(ruta)
+        h = r.get_data(as_text=True)
+        assert r.status_code == 401, f"{ruta} -> {r.status_code}"
+        assert "Inicio de sesión requerido" in h and "sin sesión" in h, ruta
+    assert LOG == [], "sin sesión no debe llegar ninguna consulta a Oracle"
 
 
-@prueba("Redirección segura: next externo se ignora")
+@prueba("Sesión: un rol inválido, sin id_cuenta, o de otro bloque (comercio/guía) no entra")
 def _():
-    c, token = cliente()
-    r = c.post("/rol", data={"rol": "ente", "csrf": token, "next": "//malo.example"})
-    assert r.headers["Location"].endswith("/hitos")
+    c = app.test_client()
+    with c.session_transaction() as s:
+        s["rol"] = "institucion"                      # rol sin id_cuenta: una sesión no autenticada
+    assert c.get("/hitos").status_code == 401
+    with c.session_transaction() as s:
+        s["id_cuenta"] = 1; s["rol"] = "superadmin"
+    assert c.get("/hitos").status_code == 401
+    import config as _cfg
+    previo = dict(_cfg.CUENTAS)
+    _cfg.CUENTAS.update({"comercio": "app_comercio", "guia": "app_guia"})   # como en la configuración compartida
+    try:
+        for rol in ("comercio", "guia"):
+            with c.session_transaction() as s:
+                s["id_cuenta"] = 1; s["rol"] = rol
+            r = c.get("/hitos")
+            assert r.status_code == 403 and "Acceso no permitido" in r.get_data(as_text=True), rol
+    finally:
+        _cfg.CUENTAS.clear(); _cfg.CUENTAS.update(previo)
+    assert LOG == []
+
+
+@prueba("Sin selector de rol: no existe /rol y ninguna página incluye un formulario para elegir actor")
+def _():
+    c, token = cliente("institucion")
+    assert c.post("/rol", data={"rol": "ente", "csrf": token}).status_code in (404, 405)
+    for rol in ("visitante", "institucion", "ente", "administrador"):
+        c, _t = cliente(rol)
+        h = c.get("/hitos").get_data(as_text=True)
+        assert "rol-sel" not in h and 'name="rol"' not in h and "cambiar_rol" not in h, rol
+        assert "Actor: <strong>" in h, rol
+
+
+@prueba("CSRF: un POST sin token se rechaza (400); con el token de la sesión sigue su curso")
+def _():
+    c, token = cliente("visitante")
+    assert c.post("/evaluaciones/publicar", data={}).status_code == 400
+    r = c.post("/evaluaciones/publicar", data={"csrf": token})
+    assert r.status_code in (302, 200), r.status_code
 
 
 K = {"e": "Mérida", "m": "Libertador", "p": "Milla", "h": "Hito 01"}

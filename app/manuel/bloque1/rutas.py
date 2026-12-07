@@ -19,7 +19,9 @@ Rutas web del módulo F-01 «Ficha integral de hitos» (Bloque 1).
   POST /evaluaciones/publicar    CRUD-04 · publicar una evaluación (solo visitante; no se edita ni se elimina)
   GET  /evaluaciones/mias        F-04 · «mis evaluaciones» de un visitante
   GET  /auditoria                reglas de negocio que la base detecta rotas (institución, ente y administrador)
-  POST /rol                      cambiar el actor de la sesión (integración con el login de Alonso)
+
+El actor (rol) sale únicamente de la sesión autenticada (id_cuenta y rol, escritos por el inicio de
+sesión de la aplicación integrada). Sin sesión, toda ruta responde 401. No hay selector de rol.
 """
 import csv
 import io
@@ -35,7 +37,7 @@ from . import consultas as q
 from . import formularios as fm
 from . import geografia
 from .errores import es_objeto_no_disponible, mensaje_amigable
-from .seguridad import rol_actual, requiere_rol, token_csrf, verificar_csrf
+from .seguridad import rol_actual, rol_sesion, requiere_rol, token_csrf, verificar_csrf
 
 ESTADOS_OPERATIVOS = ("disponible", "en restauración", "clausurado temporalmente",
                       "cerrado permanentemente")
@@ -56,7 +58,7 @@ def contexto():
         return url_for(request.endpoint, **args)
 
     return dict(
-        rol=rol_actual(),
+        rol=rol_sesion(),                # None sin sesión: la página de error 401 también debe poder dibujarse
         etiquetas_rol=config.ETIQUETAS_ROL,
         csrf_token=token_csrf,
         url_con=url_con,
@@ -106,6 +108,18 @@ def error_oracle(exc):
 def error_404(_exc):
     return render_template("bloque1/error.html", titulo="No encontrado",
                            mensaje="El hito o la página solicitada no existe.", tipo="error"), 404
+
+
+@bp.errorhandler(401)
+def error_401(exc):
+    return render_template("bloque1/error.html", titulo="Inicio de sesión requerido",
+                           mensaje=getattr(exc, "description", "Debe iniciar sesión."), tipo="permiso"), 401
+
+
+@bp.errorhandler(403)
+def error_403(exc):
+    return render_template("bloque1/error.html", titulo="Acceso no permitido",
+                           mensaje=getattr(exc, "description", "Acceso no permitido."), tipo="permiso"), 403
 
 
 @bp.errorhandler(400)

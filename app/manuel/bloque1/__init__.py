@@ -8,9 +8,9 @@ con una sola línea:
     from app.manuel.bloque1 import bp as bloque1_bp
     app.register_blueprint(bloque1_bp)
 
-Punto de integración con el inicio de sesión: la función `seguridad.rol_actual()` lee el actor
-(visitante / institucion / ente) desde la sesión. Cuando exista el login real, basta con que
-éste escriba session["rol"].
+Punto de integración con el inicio de sesión: `seguridad.rol_actual()` lee el actor desde la sesión
+autenticada (session["id_cuenta"] y session["rol"], que escribe el inicio de sesión tras verificar la
+cuenta en la base de datos). Sin sesión responde 401; no existe selector de rol.
 """
 from flask import Blueprint
 

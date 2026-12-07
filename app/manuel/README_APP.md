@@ -75,12 +75,13 @@ Abrir http://127.0.0.1:5000. Para detener el servidor: Ctrl + C.
 - **Búsqueda sin tildes.** Usa `TRANSLATE(UPPER(col))`, lo que impide aprovechar el índice `IX_HITO_NOMBRE_UP`; con el volumen del proyecto no afecta, con millones de hitos habría que usar una columna normalizada indexada.
 
 ## Integración con la aplicación base (Alonso)
-1. Registrar el Blueprint: `app.register_blueprint(bloque1.bp)`.
-2. Cuando exista el inicio de sesión real, escribir `session["rol"]` con `visitante`, `institucion`, `ente` o `administrador` (este último, para el administrador de la plataforma de F-08). El selector «Actor» de la barra es provisional.
-3. `config.py` y `bloque1/db.py` asumen que `config` está en la raíz del programa; ajustar la importación si se cambia la estructura.
+1. Registrar el Blueprint: `app.register_blueprint(bloque1.bp, url_prefix="/bloque1")` (ya hecho en `app/run_app.py`). El inicio de sesión vive en `app/acceso.py` (`/acceso/entrar`, `/acceso/salir`) y las cuentas de demostración en `db/manuel/92_manuel_cuentas_aplicacion.sql` (usuario por actor; clave `RutasDemo2026`; hash PBKDF2 en `cuenta_aplicacion`).
+2. El actor sale **solo de la sesión autenticada**: el inicio de sesión escribe `session["id_cuenta"]` y `session["rol"]` (`visitante`, `institucion`, `ente` o `administrador`) a partir de la cuenta verificada en `cuenta_aplicacion`; nunca de un formulario. Sin sesión, toda ruta del bloque responde 401; `comercio` y `guia` reciben 403 porque no tienen privilegios en este bloque (script 06). Ya no existe el selector «Actor» ni la ruta `/rol`.
+3. `config.py` y `bloque1/db.py` asumen que `config` está en la raíz del programa. En la aplicación integrada es `app/config.py` (debe incluir `administrador` y `BBOX_VENEZUELA`).
 4. Dependencia de Pablo: las columnas de `RUTA` (`nombre_ruta`, `duracion_estimada`, `nivel_dificultad`) y de `COMPONE` (`id_punto_de_ruta`, `orden`) tal como figuran en el esquema relacional; y que los roles reciban `SELECT` sobre ellas.
 
 ## Pruebas
+`python3 -I tests/prueba_integracion_app.py` (no necesita Oracle): arranca los tres bloques juntos con la configuración compartida y comprueba que `crear_app()` devuelve la aplicación, que todo `url_for` de las plantillas existe, que la configuración define lo que usan los bloques y coincide con los actores del DDL de Alonso, que sin sesión responde 401, que cada actor puede dibujar las páginas y que no hay selector de rol.
 `python tests/prueba_f01.py` (no necesita Oracle): rutas, permisos por rol, CSRF, listas blancas, mensajes de error, firma de `PKG_HITO`, validación de entradas y contraste numérico de la fórmula de distancia (F-05), y permisos, validaciones y borrado sin dependientes (F-08), y lectura, publicación, paginación, orden y permisos de las evaluaciones (F-04).
 `10_manuel_f04_evaluaciones.sql` (en Oracle): comprueba el trigger de RR-08/RR-09, los promedios del reporte y los privilegios por rol.
 `python tests/prueba_f04_sql.py` (no necesita Oracle): ejecuta, en SQLite, las consultas reales de `FN_RESPALDO_EVALUACION` (script 91) sobre los datos reales de los scripts 05b, 05d y el 05 de Pablo (los lee del repositorio), y comprueba RR-08 y RR-09 para las 42 evaluaciones de hitos y las 15 de rutas, el contrato de puntos de ruta y elementos afectables que exige el script de Pablo, y los promedios del reporte.

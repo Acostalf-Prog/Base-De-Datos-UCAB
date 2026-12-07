@@ -8,9 +8,30 @@ from flask import abort, flash, redirect, request, session, url_for
 import config
 
 
+# Actores con cuenta Oracle y privilegios en el Bloque 1 (script 06 de Manuel). Comercio y guía no los tienen.
+ROLES_BLOQUE1 = ("visitante", "institucion", "ente", "administrador")
+
+
+def rol_sesion():
+    """Rol de la sesión autenticada, o None si no hay sesión válida (nunca asume «visitante»)."""
+    if "id_cuenta" not in session:
+        return None
+    rol = session.get("rol")
+    return rol if rol in config.CUENTAS else None
+
+
 def rol_actual():
-    rol = session.get("rol", config.ROL_POR_DEFECTO)
-    return rol if rol in config.CUENTAS else config.ROL_POR_DEFECTO
+    """Rol con el que se conectará a Oracle. Sin sesión autenticada rechaza la solicitud (401).
+
+    El inicio de sesión (app/acceso.py) escribe session["id_cuenta"] y session["rol"] a partir de la
+    cuenta verificada en la base de datos; ningún formulario puede elegir el rol.
+    """
+    rol = rol_sesion()
+    if rol is None:
+        abort(401, description="Debe iniciar sesión para usar esta sección.")
+    if rol not in ROLES_BLOQUE1:
+        abort(403, description="Su rol no tiene acceso al módulo de territorio y lugares.")
+    return rol
 
 
 def requiere_rol(*roles):
