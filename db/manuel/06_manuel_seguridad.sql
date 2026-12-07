@@ -77,6 +77,21 @@ GRANT SELECT ON rutas.evaluacion          TO rol_administrador;
 -- exista la hace la clave foránea hacia VISITANTE, creada en el script 90).
 GRANT INSERT ON rutas.evaluacion          TO rol_visitante;
 
+-- Catálogo público de territorio y hitos para comercio y guía (solo lectura). Las pantallas de rutas
+-- del Bloque 2 (filtros por estado y municipio, hitos y categorías de cada ruta) leen estas tablas, y
+-- sin este permiso un comercio o un guía que entra al Bloque 2 recibe un error de permisos.
+-- Estos dos roles los define y completa el script 06 de Alonso/Pablo; aquí solo se aseguran (CREATE
+-- ... IF NOT EXISTS) para que este script pueda ejecutarse primero, como fija el orden del equipo.
+CREATE ROLE IF NOT EXISTS rol_comercio;
+CREATE ROLE IF NOT EXISTS rol_guia;
+GRANT SELECT ON rutas.estado              TO rol_comercio, rol_guia;
+GRANT SELECT ON rutas.municipio           TO rol_comercio, rol_guia;
+GRANT SELECT ON rutas.parroquia           TO rol_comercio, rol_guia;
+GRANT SELECT ON rutas.categoria           TO rol_comercio, rol_guia;
+GRANT SELECT ON rutas.hito                TO rol_comercio, rol_guia;
+GRANT SELECT ON rutas.hito_horario_visita TO rol_comercio, rol_guia;
+GRANT SELECT ON rutas.clasifica           TO rol_comercio, rol_guia;
+
 -- ---------- 4. Privilegios de objeto: custodia y auditoría ----------
 GRANT SELECT ON rutas.custodia            TO rol_institucion, rol_ente_turismo, rol_administrador;
 GRANT SELECT ON rutas.v_b1_violaciones    TO rol_institucion, rol_ente_turismo, rol_administrador;
