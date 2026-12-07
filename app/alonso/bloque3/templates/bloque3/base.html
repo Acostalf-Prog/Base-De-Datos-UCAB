@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}RutasVenezuela{% endblock %}</title>
+</head>
+<body>
+  <header>
+    <a href="{{ url_for('inicio') }}">RutasVenezuela</a>
+    <nav aria-label="Módulos">
+      <a href="{{ url_for('bloque1.hitos') }}">Bloque 1</a>
+      <a href="{{ url_for('bloque2.rutas') }}">Bloque 2</a>
+      <a href="{{ url_for('bloque3.inicio') }}">Bloque 3</a>
+    </nav>
+
+    <form method="post" action="{{ url_for('cambiar_rol') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <label for="actor">Actor de demostración</label>
+      <select id="actor" name="rol" onchange="this.form.submit()">
+        {% for clave, etiqueta in etiquetas_rol.items() %}
+          <option value="{{ clave }}" {% if clave == rol %}selected{% endif %}>
+            {{ etiqueta }}
+          </option>
+        {% endfor %}
+      </select>
+    </form>
+  </header>
+
+  <main>
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+      {% for tipo, texto in mensajes %}
+        <p role="status">{{ texto }}</p>
+      {% endfor %}
+    {% endwith %}
+    {% block contenido %}
+<h1>RutasVenezuela</h1>
+<p>Aplicación integrada de gestión y consulta de rutas turísticas.</p>
+{% endblock %}
+  </main>
+</body>
+</html>
+
+{% extends "base.html" %}
+
+{% block titulo %}Bloque 3 · {{ super() }}{% endblock %}
+
+{% block contenido %}
+<nav aria-label="Secciones del Bloque 3">
+  <a href="{{ url_for('bloque3.inicio') }}">Inicio del Bloque 3</a>
+</nav>
+{% block contenido_bloque3 %}{% endblock %}
+{% endblock %}
