@@ -11,19 +11,6 @@
   <a href="/bloque3/">Bloque 3</a>
 </nav>
 
-<form method="post" action="{{ url_for('cambiar_rol') }}">
-  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-
-  <label for="rol">Actor activo</label>
-  <select id="rol" name="rol" onchange="this.form.submit()">
-    {% for clave, etiqueta in etiquetas_rol.items() %}
-      <option value="{{ clave }}" {% if clave == rol %}selected{% endif %}>
-        {{ etiqueta }}
-      </option>
-    {% endfor %}
-  </select>
-</form>
-
 {% with mensajes = get_flashed_messages(with_categories=true) %}
   {% for tipo, texto in mensajes %}
     <div>{{ texto }}</div>

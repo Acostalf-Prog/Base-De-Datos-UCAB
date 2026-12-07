@@ -131,7 +131,7 @@ def main():
 
     c, token = cliente("ente")
     r = c.post("/rol", data={"rol": "ente", "csrf": token, "next": "/rutas"})
-    assert r.status_code == 302
+    assert r.status_code == 404
 
     c, token = cliente("ente")
     r = c.post("/ruta/nueva", data={

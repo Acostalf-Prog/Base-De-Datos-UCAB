@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 
 import oracledb
 from flask import (Response, abort, flash, jsonify, redirect, render_template,
-                   request, session, url_for)
+                   request, url_for)
 
 import config
 from . import bp
@@ -57,6 +57,7 @@ def filtro_fecha(valor):
 
 @bp.before_request
 def proteger_formularios():
+    token_csrf()
     if request.method == "POST":
         verificar_csrf()
 
@@ -84,18 +85,6 @@ def error_400(exc):
 @bp.route("/")
 def inicio():
     return redirect(url_for("bloque2.rutas"))
-
-
-@bp.route("/rol", methods=["POST"])
-def cambiar_rol():
-    nuevo = request.form.get("rol")
-    if nuevo in config.CUENTAS:
-        session["rol"] = nuevo
-        flash(f"Ahora actua como: {config.ETIQUETAS_ROL[nuevo]}.", "ok")
-    destino = request.form.get("next", "")
-    if not destino.startswith("/") or destino.startswith("//"):
-        destino = url_for("bloque2.rutas")
-    return redirect(destino)
 
 
 def _leer():
