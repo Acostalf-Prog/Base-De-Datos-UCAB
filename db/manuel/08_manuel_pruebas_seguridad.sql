@@ -60,6 +60,8 @@ BEGIN
   negar('borrar un territorio', q'[DELETE FROM estado WHERE nombre_estado = 'Lara']');
   negar('usar el paquete PKG_HITO',
         q'[BEGIN pkg_hito.eliminar('Miranda','Chacao','Chacao','Plaza Francia de Altamira'); END;]');
+  negar('usar el paquete PKG_CATEGORIA (cambio de nombre de categorías)',
+        q'[BEGIN pkg_categoria.renombrar('Plaza','Plaza renombrada'); END;]');
   negar('ver la custodia de los hitos', 'SELECT COUNT(*) FROM custodia');
   negar('ver la auditoría de reglas', 'SELECT COUNT(*) FROM v_b1_violaciones');
   DBMS_OUTPUT.PUT_LINE('Resumen APP_VISITANTE: ' || v_ok || ' correctas, ' || v_mal || ' con fallo.');
@@ -112,6 +114,8 @@ BEGIN
   negar('modificar horarios con DELETE directo', q'[DELETE FROM hito_horario_visita]');
   negar('crear una categoría nueva', q'[INSERT INTO categoria VALUES ('Categoría de prueba')]');
   negar('modificar el territorio', q'[UPDATE estado SET nombre_estado = nombre_estado]');
+  negar('usar el paquete PKG_CATEGORIA (cambio de nombre de categorías)',
+        q'[BEGIN pkg_categoria.renombrar('Plaza','Plaza renombrada'); END;]');
   DBMS_OUTPUT.PUT_LINE('Resumen APP_INSTITUCION: ' || v_ok || ' correctas, ' || v_mal || ' con fallo.');
 END;
 /
@@ -151,6 +155,8 @@ BEGIN
         q'[UPDATE hito SET estado_operativo = 'disponible' WHERE nombre_hito = 'Plaza Francia de Altamira']');
   negar('usar el paquete PKG_HITO',
         q'[BEGIN pkg_hito.eliminar('Miranda','Chacao','Chacao','Plaza Francia de Altamira'); END;]');
+  negar('usar el paquete PKG_CATEGORIA (cambio de nombre de categorías)',
+        q'[BEGIN pkg_categoria.renombrar('Plaza','Plaza renombrada'); END;]');
   negar('insertar una evaluación', q'[INSERT INTO evaluacion VALUES ('X',SYSDATE,'x',0,5,5,'V','1',1)]');
   DBMS_OUTPUT.PUT_LINE('Resumen APP_ENTE: ' || v_ok || ' correctas, ' || v_mal || ' con fallo.');
 END;
@@ -194,6 +200,18 @@ DECLARE
       v_mal := v_mal + 1; DBMS_OUTPUT.PUT_LINE('FALLO  DEPENDIENTES  ' || p_titulo || '  ->  error inesperado: ' || SQLERRM);
     END IF;
   END;
+  -- Una regla de negocio del paquete (ORA-20001) impide la operación.
+  PROCEDURE regla(p_titulo VARCHAR2, p_sql VARCHAR2) IS
+  BEGIN
+    EXECUTE IMMEDIATE p_sql; ROLLBACK;
+    v_mal := v_mal + 1; DBMS_OUTPUT.PUT_LINE('FALLO  REGLA  ' || p_titulo || '  ->  la operación NO fue rechazada');
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLCODE = -20001 THEN
+      v_ok := v_ok + 1; DBMS_OUTPUT.PUT_LINE('OK     REGLA  ' || p_titulo || '  ->  ' || SUBSTR(SQLERRM, 1, 70));
+    ELSE
+      v_mal := v_mal + 1; DBMS_OUTPUT.PUT_LINE('FALLO  REGLA  ' || p_titulo || '  ->  error inesperado: ' || SQLERRM);
+    END IF;
+  END;
 BEGIN
   permitir('consultar hitos, custodia y auditoría', 'SELECT COUNT(*) FROM hito h, custodia c, v_b1_violaciones v');
   permitir('consultar rutas, vías, tramos e incidencias (observatorio)',
@@ -218,6 +236,24 @@ BEGIN
                    q'[DELETE FROM parroquia WHERE nombre_estado = 'Distrito Capital' AND nombre_municipio = 'Libertador' AND nombre_parroquia = 'Catedral']');
   con_dependientes('borrar una categoría que clasifica hitos', q'[DELETE FROM categoria WHERE nombre_categoria = 'Plaza']');
   con_dependientes('borrar un estado que tiene municipios', q'[DELETE FROM estado WHERE nombre_estado = 'Distrito Capital']');
+  permitir('cambiar el nombre de una categoría con hitos y rutas con PKG_CATEGORIA (reasigna Clasifica y Tematiza)',
+           q'[DECLARE v_h NUMBER; v_r NUMBER; v_h2 NUMBER; v_r2 NUMBER; v_viejo NUMBER; v_tot NUMBER; v_fin NUMBER;
+              BEGIN
+                SELECT COUNT(*) INTO v_h FROM clasifica WHERE nombre_categoria = 'Plaza';
+                SELECT COUNT(*) INTO v_r FROM tematiza  WHERE nombre_categoria = 'Plaza';
+                SELECT COUNT(*) INTO v_tot FROM categoria;
+                IF v_h = 0 THEN RAISE_APPLICATION_ERROR(-20999, 'La prueba necesita una categoría con hitos'); END IF;
+                pkg_categoria.renombrar('Plaza', 'Plaza renombrada');
+                SELECT COUNT(*) INTO v_h2    FROM clasifica WHERE nombre_categoria = 'Plaza renombrada';
+                SELECT COUNT(*) INTO v_r2    FROM tematiza  WHERE nombre_categoria = 'Plaza renombrada';
+                SELECT COUNT(*) INTO v_viejo FROM categoria WHERE nombre_categoria = 'Plaza';
+                IF v_h2 <> v_h OR v_r2 <> v_r THEN RAISE_APPLICATION_ERROR(-20999, 'No se reasignaron todos los dependientes'); END IF;
+                IF v_viejo <> 0 THEN RAISE_APPLICATION_ERROR(-20999, 'La categoría anterior sigue existiendo'); END IF;
+                SELECT COUNT(*) INTO v_fin FROM categoria;
+                IF v_fin <> v_tot THEN RAISE_APPLICATION_ERROR(-20999, 'Cambió la cantidad de categorías'); END IF;
+              END;]');
+  regla('el paquete no permite que un nombre nuevo coincida con otra categoría (ignora tildes y mayúsculas)',
+                   q'[BEGIN pkg_categoria.renombrar('Plaza', 'museo'); END;]');
   negar('insertar un evento (gestión patrimonial: es de la institución)',
         q'[INSERT INTO evento VALUES ('Miranda','Chacao','Chacao','Plaza Francia de Altamira','Evento de prueba',DATE '2027-01-01',DATE '2027-01-02')]');
   negar('cambiar el estado operativo de un hito',

@@ -6,7 +6,7 @@
 <div class="cabecera"><div>
   <h1>Gestión del territorio</h1>
   <p class="sub">CRUD-08 · Estados, municipios y parroquias. Un municipio se identifica dentro de su estado y una parroquia dentro de su municipio, porque los nombres se repiten.
-    Solo se elimina un registro que no tiene dependientes. Por la misma razón, solo se cambia el nombre a los registros sin dependientes: el nombre forma parte de la clave de la que cuelgan los demás.</p>
+    La eliminación se envía siempre a la base de datos, que rechaza (clave foránea) la de un registro con dependientes. Solo se cambia el nombre a los registros sin dependientes: el nombre forma parte de claves compuestas de las que cuelgan otros registros.</p>
 </div>
 <div class="acciones">
   <a class="boton secundario" href="{{ url_for('bloque1.categorias_gestion') }}">Gestionar categorías</a>

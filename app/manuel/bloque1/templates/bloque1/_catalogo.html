@@ -12,8 +12,10 @@
 {% endmacro %}
 
 {% macro acciones(nivel, padres, fila, destino) %}
-{% if fila.total_dep == 0 %}
+{# Eliminar se ofrece siempre: si hay dependientes lo rechaza la clave foránea del SGBD (ORA-02292).
+   Cambiar el nombre: siempre en categorías (PKG_CATEGORIA reasigna los dependientes); en el territorio solo sin dependientes. #}
 <div class="acciones-fila">
+  {% if fila.total_dep == 0 or nivel == 'categoria' %}
   <details class="renombrar">
     <summary class="mini">Cambiar nombre</summary>
     <form class="en-linea" method="post" action="{{ url_for('bloque1.catalogo_accion', accion='renombrar') }}">
@@ -26,6 +28,9 @@
       <button class="mini" type="submit">Guardar</button>
     </form>
   </details>
+  {% else %}
+  <span class="menor" title="El nombre forma parte de claves compuestas de las que cuelgan otros registros: solo se renombran los que no tienen dependientes.">Sin cambio de nombre</span>
+  {% endif %}
   <form method="post" action="{{ url_for('bloque1.catalogo_accion', accion='eliminar') }}"
         data-confirma="¿Eliminar «{{ fila.nombre }}»? Esta operación no se puede deshacer."
         onsubmit="return confirm(this.dataset.confirma)">
@@ -37,9 +42,6 @@
     <button class="mini peligro" type="submit">Eliminar</button>
   </form>
 </div>
-{% else %}
-<span class="menor" title="Los nombres forman parte de la clave de la que cuelgan otros registros: solo se eliminan o renombran los que no tienen dependientes.">No se puede eliminar ni renombrar</span>
-{% endif %}
 {% endmacro %}
 
 {% macro dependientes(fila) %}

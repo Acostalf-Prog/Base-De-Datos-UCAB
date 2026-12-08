@@ -47,8 +47,8 @@ RESTRICCIONES_HIJO = {
     "FK_HITO_PARROQUIA":      "No se puede eliminar ni cambiar el nombre de la parroquia: tiene hitos registrados.",
     "FK_RUTA_MUNICIPIO":      "No se puede eliminar ni cambiar el nombre del municipio: hay rutas con origen en él.",
     "FK_VIA_MUNICIPIO":       "No se puede eliminar ni cambiar el nombre del municipio: tiene vías registradas.",
-    "FK_CLASIFICA_CATEGORIA": "No se puede eliminar ni cambiar el nombre de la categoría: hay hitos clasificados con ella.",
-    "FK_TEMATIZA_CATEGORIA":  "No se puede eliminar ni cambiar el nombre de la categoría: hay rutas que la usan como temática.",
+    "FK_CLASIFICA_CATEGORIA": "No se puede eliminar la categoría: hay hitos clasificados con ella.",
+    "FK_TEMATIZA_CATEGORIA":  "No se puede eliminar la categoría: hay rutas que la usan como temática.",
 }
 
 _RE_RESTRICCION = re.compile(r"\(([A-Z0-9_$]+)\.([A-Z0-9_$#]+)\)")

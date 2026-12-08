@@ -5,8 +5,8 @@
 <p class="migas"><a href="{{ url_for('bloque1.observatorio') }}">Observatorio</a> › Gestión de categorías</p>
 <div class="cabecera"><div>
   <h1>Gestión de categorías</h1>
-  <p class="sub">CRUD-08 · Categorías con las que se clasifican los hitos y se tematizan las rutas. Solo se elimina una categoría que no tiene dependientes
-    (hitos clasificados ni rutas); por la misma razón solo se cambia el nombre a las que no los tienen.</p>
+  <p class="sub">CRUD-08 · Categorías con las que se clasifican los hitos y se tematizan las rutas. El nombre de una categoría se puede cambiar aunque tenga hitos o rutas (un procedimiento almacenado reasigna los dependientes en una sola transacción).
+    La eliminación, en cambio, se envía siempre a la base de datos: si la categoría tiene dependientes, la clave foránea la rechaza.</p>
 </div>
 <div class="acciones">
   <a class="boton secundario" href="{{ url_for('bloque1.territorio_gestion') }}">Gestionar territorio</a>

@@ -795,9 +795,18 @@ def crear_catalogo(rol, nivel, padres, nombre):
 def renombrar_catalogo(rol, nivel, clave, nuevo):
     """
     Cambia el nombre de un registro. Los nombres son parte de la clave primaria de la que cuelgan
-    otros registros (y Oracle no actualiza claves en cascada), por eso solo se permite cuando nada
-    depende de él. Devuelve las filas modificadas (0 = el registro ya no existe o el nombre choca).
+    otros registros y Oracle no actualiza claves en cascada:
+      · categoría: se delega en PKG_CATEGORIA.RENOMBRAR (una transacción que reasigna Clasifica y
+        Tematiza), de modo que se puede renombrar aunque tenga hitos o rutas;
+      · estado, municipio y parroquia: solo cuando nada depende de ellos (su nombre forma parte de
+        claves compuestas de tres bloques).
+    Devuelve las filas modificadas (0 = el registro ya no existe o el nombre choca).
     """
+    if nivel == "categoria":
+        # Las reglas (vacío, inexistente, nombre equivalente) las valida y las informa el paquete (ORA-20001).
+        db.ejecutar(rol, [("BEGIN pkg_categoria.renombrar(:actual, :nuevo); END;",
+                           dict(actual=clave[-1], nuevo=nuevo))])
+        return 1
     pendientes = _texto_dependientes(dependientes(rol, nivel, clave))
     if pendientes:
         raise ValueError(f"No se puede cambiar el nombre: el registro tiene {pendientes}. "
@@ -817,10 +826,10 @@ def renombrar_catalogo(rol, nivel, clave, nuevo):
 
 
 def eliminar_catalogo(rol, nivel, clave):
-    """Baja de un registro; solo procede si no tiene dependientes (la clave foránea lo vuelve a exigir)."""
-    pendientes = _texto_dependientes(dependientes(rol, nivel, clave))
-    if pendientes:
-        raise ValueError(f"No se puede eliminar: el registro tiene {pendientes}.")
+    """
+    Baja de un registro. La aplicación NO verifica dependientes: el DELETE se envía y es el SGBD
+    quien lo rechaza con la clave foránea (ORA-02292, traducido a un mensaje por errores.py).
+    """
     spec = CATALOGO[nivel]
     llaves = " AND ".join(f"x.{c} = :c{i}" for i, c in enumerate(spec["cols"]))
     return db.ejecutar(rol, [(f"DELETE FROM {spec['tabla']} x WHERE {llaves}",

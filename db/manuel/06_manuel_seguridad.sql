@@ -111,6 +111,8 @@ GRANT INSERT, UPDATE, DELETE ON rutas.estado     TO rol_administrador;
 GRANT INSERT, UPDATE, DELETE ON rutas.municipio  TO rol_administrador;
 GRANT INSERT, UPDATE, DELETE ON rutas.parroquia  TO rol_administrador;
 GRANT INSERT, UPDATE, DELETE ON rutas.categoria  TO rol_administrador;
+-- Cambiar el nombre de una categoría que ya tiene hitos o rutas solo es posible con este paquete (una transacción).
+GRANT EXECUTE ON rutas.pkg_categoria TO rol_administrador;
 
 -- El observatorio (RC-08) cruza el Bloque 1 con rutas, vías, tramos e incidencias (Bloque 2) y con la
 -- institución que custodia cada hito (Bloque 3). Solo lectura. Estas tablas son de Pablo y de Alonso:

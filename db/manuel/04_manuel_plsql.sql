@@ -532,6 +532,61 @@ CREATE OR REPLACE PACKAGE BODY pkg_hito AS
 END pkg_hito;
 /
 
+-- ---------- 4b. PKG_CATEGORIA: cambio de nombre de una categoría con dependientes (CRUD-08) ----------
+-- El nombre de la categoría es su clave primaria y Oracle no actualiza claves en cascada: un UPDATE
+-- directo falla (ORA-02292) en cuanto algún hito o alguna ruta la usa. El cambio de nombre se hace
+-- entonces como UNA sola transacción: se crea la categoría con el nombre nuevo, se reasignan
+-- CLASIFICA (Bloque 1) y TEMATIZA (Bloque 2) y se elimina la anterior. Si algo falla no queda nada
+-- a medias. El borrado directo de una categoría con dependientes lo sigue rechazando la clave
+-- foránea. El paquete se ejecuta con los derechos de RUTAS, por eso el administrador solo necesita
+-- EXECUTE (no recibe permisos de escritura sobre CLASIFICA ni sobre TEMATIZA).
+CREATE OR REPLACE PACKAGE pkg_categoria AS
+  PROCEDURE renombrar(
+    p_actual IN categoria.nombre_categoria%TYPE,
+    p_nuevo  IN categoria.nombre_categoria%TYPE);
+END pkg_categoria;
+/
+SHOW ERRORS PACKAGE pkg_categoria
+
+CREATE OR REPLACE PACKAGE BODY pkg_categoria AS
+  PROCEDURE renombrar(
+    p_actual IN categoria.nombre_categoria%TYPE,
+    p_nuevo  IN categoria.nombre_categoria%TYPE) IS
+    v_nuevo  categoria.nombre_categoria%TYPE := TRIM(p_nuevo);
+    v_n      PLS_INTEGER;
+  BEGIN
+    IF v_nuevo IS NULL THEN
+      RAISE_APPLICATION_ERROR(-20001, 'El nuevo nombre de la categoría no puede estar vacío.');
+    END IF;
+    -- Bloquea la categoría: nadie la usa ni la borra mientras se renombra.
+    BEGIN
+      SELECT 1 INTO v_n FROM categoria WHERE nombre_categoria = p_actual FOR UPDATE;
+    EXCEPTION
+      WHEN NO_DATA_FOUND THEN
+        RAISE_APPLICATION_ERROR(-20001, 'La categoría «' || p_actual || '» no existe.');
+    END;
+    IF v_nuevo = p_actual THEN
+      RETURN;
+    END IF;
+    -- Otra categoría con un nombre equivalente (sin distinguir mayúsculas ni tildes).
+    SELECT COUNT(*) INTO v_n
+      FROM categoria
+     WHERE nombre_categoria <> p_actual
+       AND TRANSLATE(UPPER(nombre_categoria), 'ÁÉÍÓÚÜ', 'AEIOUU')
+         = TRANSLATE(UPPER(v_nuevo),          'ÁÉÍÓÚÜ', 'AEIOUU');
+    IF v_n > 0 THEN
+      RAISE_APPLICATION_ERROR(-20001,
+        'Ya existe una categoría con un nombre equivalente a «' || v_nuevo || '».');
+    END IF;
+    INSERT INTO categoria (nombre_categoria) VALUES (v_nuevo);
+    UPDATE clasifica SET nombre_categoria = v_nuevo WHERE nombre_categoria = p_actual;
+    UPDATE tematiza  SET nombre_categoria = v_nuevo WHERE nombre_categoria = p_actual;
+    DELETE FROM categoria WHERE nombre_categoria = p_actual;
+  END renombrar;
+END pkg_categoria;
+/
+SHOW ERRORS PACKAGE BODY pkg_categoria
+
 -- ---------- 5. Vista de auditoría V_B1_VIOLACIONES ----------
 -- Debe devolver CERO filas. Lista cualquier hito que rompa RR-02 o RR-33, incluso si
 -- alguien insertó datos directamente sin pasar por PKG_HITO.
@@ -571,8 +626,8 @@ SELECT CAST('RR-33' AS VARCHAR2(10)),
 
 -- Verificación de compilación: no debe listar ninguna fila.
 SELECT object_name, object_type, status FROM user_objects
- WHERE object_name IN ('PKG_HITO','TRG_HORARIO_HITO_RR02','TRG_HITO_LIBRE_RR02','TRG_CLASIFICA_RR33','V_B1_VIOLACIONES')
+ WHERE object_name IN ('PKG_HITO','PKG_CATEGORIA','TRG_HORARIO_HITO_RR02','TRG_HITO_LIBRE_RR02','TRG_CLASIFICA_RR33','V_B1_VIOLACIONES')
    AND status <> 'VALID';
 SELECT name, type, line, text FROM user_errors
- WHERE name IN ('PKG_HITO','TRG_HORARIO_HITO_RR02','TRG_HITO_LIBRE_RR02','TRG_CLASIFICA_RR33','V_B1_VIOLACIONES')
+ WHERE name IN ('PKG_HITO','PKG_CATEGORIA','TRG_HORARIO_HITO_RR02','TRG_HITO_LIBRE_RR02','TRG_CLASIFICA_RR33','V_B1_VIOLACIONES')
  ORDER BY name, sequence;

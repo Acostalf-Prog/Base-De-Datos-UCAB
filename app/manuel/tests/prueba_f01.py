@@ -993,14 +993,15 @@ def _():
         assert c.get("/observatorio/categorias").status_code == 302
 
 
-@prueba("CRUD-08: el administrador ve estados, municipios y parroquias; sin dependientes puede renombrar y eliminar")
+@prueba("CRUD-08: el administrador ve estados, municipios y parroquias; eliminar siempre se ofrece, renombrar solo sin dependientes")
 def _():
     c, _t = cliente("administrador")
     DEPENDIENTES["municipio"] = 3                       # el primer estado tiene municipios
     h = c.get("/observatorio/territorio", query_string={"estado": "Distrito Capital", "municipio": "Libertador"}
               ).get_data(as_text=True)
     assert "Estados" in h and "Municipios de Distrito Capital" in h and "Parroquias de Libertador" in h
-    assert "3 municipios" in h and "No se puede eliminar ni renombrar" in h, "con dependientes no hay botones"
+    assert "3 municipios" in h and "Sin cambio de nombre" in h, "con dependientes no se renombra el territorio"
+    assert h.count("/observatorio/catalogo/eliminar") >= 3, "Eliminar se ofrece siempre: lo rechaza el SGBD"
     assert "Sin dependientes" in h and "/observatorio/catalogo/eliminar" in h and "/observatorio/catalogo/renombrar" in h
     assert "&lt;b&gt;" in h and "<b>" not in h, "nombres escapados"
     h2 = c.get("/observatorio/territorio", query_string={"estado": "Inexistente"}).get_data(as_text=True)
@@ -1066,26 +1067,40 @@ def _():
     assert not [x for x, _b in LOG if x.startswith("INSERT")], "falta el municipio superior"
 
 
-@prueba("CRUD-08: renombrar solo sin dependientes; con dependientes no escribe y explica por qué")
+@prueba("CRUD-08: renombrar una categoría usa PKG_CATEGORIA (también con dependientes); el territorio solo sin dependientes")
 def _():
     c, t = cliente("administrador")
     datos = dict(csrf=t, nivel="categoria", actual="Museo", nuevo="Museo de arte")
+    DEPENDIENTES["clasifica"] = 4                         # con hitos clasificados: igual se renombra
     h = c.post("/observatorio/catalogo/renombrar", data=datos, follow_redirects=True).get_data(as_text=True)
     assert "Se cambió el nombre de la categoría «Museo» a «Museo de arte»" in h
-    sql, binds = buscar("UPDATE categoria")
-    assert binds["c0"] == "Museo" and binds["nuevo"] == "Museo de arte" and binds["actual"] == "Museo"
-    assert binds["norm"] == "MUSEO DE ARTE"
-    LOG.clear()
-    DEPENDIENTES["clasifica"] = 4
+    sql, binds = buscar("pkg_categoria.renombrar")
+    assert binds == {"actual": "Museo", "nuevo": "Museo de arte"}
+    assert not [x for x, _b in LOG if x.startswith("UPDATE categoria")], "no hay UPDATE directo de la clave"
+    # reglas del paquete (nombre equivalente, inexistente): ORA-20001 se muestra como regla, sin traza
+    LOG.clear(); DEPENDIENTES.clear()
+    FALLAR["pkg_categoria.renombrar"] = error_oracle(
+        20001, "ORA-20001: Ya existe una categoría con un nombre equivalente a «museo».\nORA-06512: at line 1")
     h = c.post("/observatorio/catalogo/renombrar", data=datos, follow_redirects=True).get_data(as_text=True)
-    assert "tiene 4 hitos clasificados con ella" in h
-    assert not [x for x, _b in LOG if x.startswith("UPDATE")], "con dependientes no se actualiza"
-    DEPENDIENTES.clear(); FILAS["UPDATE categoria"] = 0
-    h = c.post("/observatorio/catalogo/renombrar", data=datos, follow_redirects=True).get_data(as_text=True)
+    assert "Ya existe una categoría con un nombre equivalente a «museo»" in h and "ORA-06512" not in h
+    FALLAR.clear(); LOG.clear()
+    # territorio: sigue sin renombrarse cuando hay dependientes
+    DEPENDIENTES["municipio"] = 3
+    d2 = dict(csrf=t, nivel="estado", actual="Mérida", nuevo="Mérida 2")
+    h = c.post("/observatorio/catalogo/renombrar", data=d2, follow_redirects=True).get_data(as_text=True)
+    assert "No se puede cambiar el nombre: el registro tiene 3 municipios" in h
+    assert not [x for x, _b in LOG if x.startswith("UPDATE")], "con dependientes no se actualiza el territorio"
+    DEPENDIENTES.clear()
+    h = c.post("/observatorio/catalogo/renombrar", data=d2, follow_redirects=True).get_data(as_text=True)
+    assert "Se cambió el nombre del estado «Mérida» a «Mérida 2»" in h
+    sql, binds = buscar("UPDATE estado")
+    assert binds["nuevo"] == "Mérida 2" and binds["norm"] == "MERIDA 2"
+    LOG.clear(); FILAS["UPDATE estado"] = 0
+    h = c.post("/observatorio/catalogo/renombrar", data=d2, follow_redirects=True).get_data(as_text=True)
     assert "ya no existe o ya hay otro con un nombre equivalente" in h
 
 
-@prueba("CRUD-08: eliminar solo sin dependientes (la base lo vuelve a exigir con la clave foránea)")
+@prueba("CRUD-08: eliminar siempre se envía a la base; con dependientes la rechaza la clave foránea (ORA-02292)")
 def _():
     c, t = cliente("administrador")
     datos = dict(csrf=t, nivel="parroquia", p0="Mérida", p1="Libertador", actual="Milla")
@@ -1094,12 +1109,7 @@ def _():
     sql, binds = buscar("DELETE FROM parroquia")
     assert (binds["c0"], binds["c1"], binds["c2"]) == ("Mérida", "Libertador", "Milla")
     LOG.clear()
-    DEPENDIENTES["hito"] = 2
-    h = c.post("/observatorio/catalogo/eliminar", data=datos, follow_redirects=True).get_data(as_text=True)
-    assert "No se puede eliminar: el registro tiene 2 hitos" in h
-    assert not [x for x, _b in LOG if x.startswith("DELETE")]
-    # aunque otro usuario creara un dependiente entre la consulta y el borrado, Oracle lo impide (ORA-02292)
-    DEPENDIENTES.clear()
+    DEPENDIENTES["hito"] = 2                             # la aplicación ya no lo consulta: el DELETE se envía igual
     FALLAR["DELETE FROM parroquia"] = error_oracle(
         2292, "ORA-02292: integrity constraint (RUTAS.FK_HITO_PARROQUIA) violated - child record found")
     h = c.post("/observatorio/catalogo/eliminar", data=datos, follow_redirects=True).get_data(as_text=True)
@@ -1200,6 +1210,8 @@ def _():
     c.get("/observatorio/categorias")
     revisadas = 0
     for sql in set(sqls()):
+        if sql.lstrip().upper().startswith("BEGIN"):      # llamadas a paquetes (PL/SQL): no son sentencias SQL sueltas
+            continue
         sqlglot.parse_one(sql, read="oracle")
         revisadas += 1
     assert revisadas >= 20, f"solo {revisadas} sentencias revisadas"
