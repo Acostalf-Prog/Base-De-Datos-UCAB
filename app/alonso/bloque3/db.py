@@ -116,30 +116,24 @@ def registrar_comercio(parametros):
             raise
 
 
-def actualizar_visitante(parametros):
-    return ejecutar(
-        "visitante",
-        [
-            (
-                """
-                UPDATE visitante
-                   SET nombres = :nombres,
-                       apellidos = :apellidos,
-                       pais_origen = :pais_origen,
-                       idioma_nativo = :idioma_nativo,
-                       grupo_sanguineo = :grupo_sanguineo,
-                       telefono_emergencia = :telefono_emergencia
-                 WHERE tipo_documento = :tipo_documento
-                   AND numero_documento = :numero_documento
-                """,
-                parametros,
-            )
-        ],
-    )
-
-
-def actualizar_accesibilidad(tipo_documento, numero_documento, valores):
+def actualizar_visitante(parametros, accesibilidad):
+    tipo_documento = parametros["tipo_documento"]
+    numero_documento = parametros["numero_documento"]
     sentencias = [
+        (
+            """
+            UPDATE visitante
+               SET nombres = :nombres,
+                   apellidos = :apellidos,
+                   pais_origen = :pais_origen,
+                   idioma_nativo = :idioma_nativo,
+                   grupo_sanguineo = :grupo_sanguineo,
+                   telefono_emergencia = :telefono_emergencia
+             WHERE tipo_documento = :tipo_documento
+               AND numero_documento = :numero_documento
+            """,
+            parametros,
+        ),
         (
             """
             DELETE FROM visitante_accesibilidad
@@ -150,9 +144,9 @@ def actualizar_accesibilidad(tipo_documento, numero_documento, valores):
                 "tipo_documento": tipo_documento,
                 "numero_documento": numero_documento,
             },
-        )
+        ),
     ]
-    for valor in valores:
+    for valor in accesibilidad:
         sentencias.append(
             (
                 """

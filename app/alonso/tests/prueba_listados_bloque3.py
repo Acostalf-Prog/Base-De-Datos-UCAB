@@ -8,7 +8,7 @@ os.environ.setdefault("RUTAS_SECRET_KEY", "clave-de-prueba-solo-local")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import run_app
-from alonso.bloque3 import consultas
+from alonso.bloque3 import consultas, db
 
 
 class PruebasListadosBloque3(unittest.TestCase):
@@ -214,6 +214,152 @@ class PruebasListadosBloque3(unittest.TestCase):
     def test_editar_visitante_requiere_documento(self):
         respuesta = self.cliente("visitante").get("/bloque3/visitante/editar")
         self.assertEqual(respuesta.status_code, 403)
+
+    @patch("alonso.bloque3.db.ejecutar", return_value=[1, 2, 1, 1])
+    def test_actualizar_visitante_reemplaza_preferencias_en_una_transaccion(
+        self,
+        ejecutar,
+    ):
+        parametros = {
+            "tipo_documento": "cédula",
+            "numero_documento": "V-28456123",
+            "nombres": "Valeria",
+            "apellidos": "Pérez",
+            "pais_origen": "Venezuela",
+            "idioma_nativo": "Español",
+            "grupo_sanguineo": None,
+            "telefono_emergencia": None,
+        }
+
+        db.actualizar_visitante(
+            parametros,
+            ["Movilidad reducida", "Rampa de acceso"],
+        )
+
+        rol, sentencias = ejecutar.call_args.args
+        self.assertEqual(rol, "visitante")
+        self.assertEqual(len(sentencias), 4)
+        self.assertIn("UPDATE visitante", sentencias[0][0])
+        self.assertIn("DELETE FROM visitante_accesibilidad", sentencias[1][0])
+        self.assertEqual(sentencias[1][1]["numero_documento"], "V-28456123")
+        self.assertEqual(
+            [sentencia[1]["accesibilidad"] for sentencia in sentencias[2:]],
+            ["Movilidad reducida", "Rampa de acceso"],
+        )
+
+    @patch("alonso.bloque3.db.ejecutar", return_value=[1, 2])
+    def test_lista_vacia_elimina_todas_las_preferencias(self, ejecutar):
+        parametros = {
+            "tipo_documento": "cédula",
+            "numero_documento": "V-28456123",
+        }
+
+        db.actualizar_visitante(parametros, [])
+
+        sentencias = ejecutar.call_args.args[1]
+        self.assertEqual(len(sentencias), 2)
+        self.assertIn("DELETE FROM visitante_accesibilidad", sentencias[1][0])
+
+    @patch(
+        "alonso.bloque3.rutas.q.obtener_visitante",
+        return_value={
+            "nombres": "Valeria",
+            "apellidos": "Pérez",
+            "pais_origen": "Venezuela",
+            "idioma_nativo": "Español",
+        },
+    )
+    @patch(
+        "alonso.bloque3.rutas.q.obtener_accesibilidad",
+        return_value=["Movilidad reducida", "Rampa de acceso"],
+    )
+    def test_editar_visitante_muestra_preferencias_accesibilidad(
+        self,
+        _obtener_accesibilidad,
+        _obtener_visitante,
+    ):
+        respuesta = self.cliente(
+            tipo_documento="cédula",
+            numero_documento="V-28456123",
+        ).get("/bloque3/visitante/editar")
+
+        self.assertEqual(respuesta.status_code, 200)
+        html = respuesta.get_data(as_text=True)
+        self.assertIn("Movilidad reducida", html)
+        self.assertIn("Rampa de acceso", html)
+
+    @patch("alonso.bloque3.rutas.db.actualizar_visitante")
+    @patch(
+        "alonso.bloque3.rutas.q.obtener_visitante",
+        return_value={
+            "nombres": "Valeria",
+            "apellidos": "Pérez",
+            "pais_origen": "Venezuela",
+            "idioma_nativo": "Español",
+        },
+    )
+    @patch("alonso.bloque3.rutas.q.obtener_accesibilidad", return_value=[])
+    def test_actualizar_visitante_guarda_accesibilidad_de_su_sesion(
+        self,
+        _obtener_accesibilidad,
+        _obtener_visitante,
+        actualizar_visitante,
+    ):
+        cliente = self.cliente(
+            tipo_documento="cédula",
+            numero_documento="V-28456123",
+        )
+        with cliente.session_transaction() as sesion:
+            sesion["csrf"] = "token-de-prueba"
+
+        respuesta = cliente.post(
+            "/bloque3/visitante/editar",
+            data={
+                "csrf": "token-de-prueba",
+                "tipo_documento": "pasaporte",
+                "numero_documento": "P-00000000",
+                "nombres": "Valeria",
+                "apellidos": "Pérez",
+                "pais_origen": "Venezuela",
+                "idioma_nativo": "Español",
+                "grupo_sanguineo": "",
+                "telefono_emergencia": "",
+                "accesibilidad": "Movilidad reducida\n\nRampa de acceso\nMovilidad reducida",
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 302)
+        parametros, accesibilidad = actualizar_visitante.call_args.args
+        self.assertEqual(parametros["tipo_documento"], "cédula")
+        self.assertEqual(parametros["numero_documento"], "V-28456123")
+        self.assertEqual(accesibilidad, ["Movilidad reducida", "Rampa de acceso"])
+
+    @patch("alonso.bloque3.rutas.db.actualizar_visitante")
+    def test_preferencia_accesibilidad_mayor_a_80_caracteres_se_rechaza(
+        self,
+        actualizar_visitante,
+    ):
+        cliente = self.cliente(
+            tipo_documento="cédula",
+            numero_documento="V-28456123",
+        )
+        with cliente.session_transaction() as sesion:
+            sesion["csrf"] = "token-de-prueba"
+
+        respuesta = cliente.post(
+            "/bloque3/visitante/editar",
+            data={
+                "csrf": "token-de-prueba",
+                "nombres": "Valeria",
+                "apellidos": "Pérez",
+                "pais_origen": "Venezuela",
+                "idioma_nativo": "Español",
+                "accesibilidad": "x" * 81,
+            },
+        )
+
+        self.assertEqual(respuesta.status_code, 400)
+        actualizar_visitante.assert_not_called()
 
 
 if __name__ == "__main__":

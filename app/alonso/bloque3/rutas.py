@@ -149,7 +149,15 @@ def editar_visitante():
         if not all(parametros[c] for c in ("nombres", "apellidos", "pais_origen", "idioma_nativo")):
             abort(400, description="Complete los datos obligatorios.")
 
-        db.actualizar_visitante(parametros)
+        accesibilidad = []
+        for valor in request.form.get("accesibilidad", "").splitlines():
+            valor = valor.strip()
+            if len(valor) > 80:
+                abort(400, description="Cada preferencia de accesibilidad admite hasta 80 caracteres.")
+            if valor and valor not in accesibilidad:
+                accesibilidad.append(valor)
+
+        db.actualizar_visitante(parametros, accesibilidad)
         flash("Perfil de visitante actualizado.", "ok")
         return redirect(url_for("bloque3.visitantes"))
 

@@ -18,6 +18,9 @@
   <input id="grupo_sanguineo" name="grupo_sanguineo" value="{{ visitante.grupo_sanguineo or '' }}">
   <label for="telefono_emergencia">Teléfono de emergencia</label>
   <input id="telefono_emergencia" name="telefono_emergencia" value="{{ visitante.telefono_emergencia or '' }}">
+  <label for="accesibilidad">Preferencias de accesibilidad</label>
+  <textarea id="accesibilidad" name="accesibilidad" rows="4" aria-describedby="ayuda-accesibilidad">{{ seleccionados|join('\n') }}</textarea>
+  <small id="ayuda-accesibilidad">Escribe una preferencia por línea. Deja el campo vacío para borrar todas.</small>
   <button type="submit">Guardar cambios</button>
 </form>
 {% endblock %}

@@ -18,7 +18,7 @@ CREATE ROLE IF NOT EXISTS rol_autenticacion;
 
 -- A) ROL_VISITANTE:
 --    Consulta catálogos públicos (instituciones, comercios, horarios, guías, experiencias)
---    Gestiona su propio perfil (visitante, visitante_accesibilidad) y adquiere/consulta credenciales (sin DELETE)
+--    Gestiona su propio perfil y preferencias de accesibilidad desde la aplicación.
 GRANT SELECT ON rutas.institucion                TO rol_visitante;
 GRANT SELECT ON rutas.funcionario_publico        TO rol_visitante;
 GRANT SELECT ON rutas.comercio_o_aliado          TO rol_visitante;
@@ -31,7 +31,6 @@ GRANT SELECT ON rutas.experiencia_promocional    TO rol_visitante;
 GRANT SELECT ON rutas.incluye                    TO rol_visitante;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.visitante               TO rol_visitante;
-GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.visitante_accesibilidad TO rol_visitante;
 GRANT SELECT, INSERT ON rutas.reportante                              TO rol_visitante;
 
 -- Credenciales: solo lectura e inserción directa; actualización/canje vía procedimiento
@@ -132,12 +131,12 @@ EXCEPTION
 END;
 /
 
--- Correcciones 2 y 4: revocar acceso transversal y dejar un catálogo sin
--- información bancaria hasta implementar identidad/autorización por actor.
+-- Los privilegios Oracle son por rol de aplicación, no por visitante.
+-- El backend debe limitar estas operaciones al documento guardado en la sesión.
 
--- Visitantes: sin acceso directo a accesibilidad ni credenciales.
-REVOKE SELECT, INSERT, UPDATE, DELETE
-  ON rutas.visitante_accesibilidad FROM rol_visitante;
+-- La aplicación limita las preferencias de accesibilidad al documento de la sesión.
+GRANT SELECT, INSERT, UPDATE, DELETE
+  ON rutas.visitante_accesibilidad TO rol_visitante;
 
 REVOKE SELECT, INSERT
   ON rutas.credencial_digital FROM rol_visitante;
