@@ -73,7 +73,7 @@
   {% endif %}
 
   <h2 class="subtitulo">Hitos por categoría y estado operativo</h2>
-  <div class="tabla-caja"><table class="tabla">
+  <div class="tabla-caja"><table data-tabla-interactiva class="tabla">
     <thead><tr><th>Categoría</th><th class="num">Disponible</th><th class="num">En restauración</th>
       <th class="num">Clausurado temporalmente</th><th class="num">Cerrado permanentemente</th><th class="num">Total</th></tr></thead>
     <tbody>
@@ -88,7 +88,7 @@
   <p class="menor">Un hito con varias categorías se cuenta en cada una; por eso la suma de los totales puede superar a los hitos registrados.</p>
 
   <h2 class="subtitulo">Brechas de oferta</h2>
-  <div class="tabla-caja"><table class="tabla">
+  <div class="tabla-caja"><table data-tabla-interactiva class="tabla">
     <thead><tr><th>Categoría</th><th class="num">Hitos</th><th class="num">Rutas</th><th>Brecha</th></tr></thead>
     <tbody>
     {% for b in datos.brechas %}
@@ -105,7 +105,7 @@
   <p class="resumen-sev">
     {% for s in severidades %}{{ insignia_severidad(s) }} <strong>{{ datos.por_severidad.get(s, 0) }}</strong>&nbsp;&nbsp;{% endfor %}
   </p>
-  <div class="tabla-caja"><table class="tabla">
+  <div class="tabla-caja"><table data-tabla-interactiva class="tabla">
     <thead><tr><th class="num">Reporte</th><th>Severidad</th><th>Elemento afectado</th><th>Institución custodia</th><th>Rutas afectadas</th></tr></thead>
     <tbody>
     {% for i in datos.incidencias %}
@@ -125,7 +125,7 @@
 
   <details class="panel detalle-hitos">
     <summary>Detalle de hitos e institución responsable de cada uno ({{ datos.hitos|length }})</summary>
-    <div class="tabla-caja"><table class="tabla chica">
+    <div class="tabla-caja"><table data-tabla-interactiva class="tabla chica">
       <thead><tr><th>Hito</th><th>Parroquia</th><th>Municipio</th><th>Estado</th><th>Estado operativo</th><th>Institución responsable</th></tr></thead>
       <tbody>
       {% for h in datos.hitos %}

@@ -61,7 +61,7 @@
     {% if hito.libre_acceso == 1 %}
       <p>Hito de <strong>libre acceso</strong>: se puede visitar en cualquier momento (RR-02: no tiene horarios registrados).</p>
     {% else %}
-      <table class="tabla chica"><thead><tr><th>Apertura</th><th>Cierre</th>{% if rol == 'institucion' %}<th></th>{% endif %}</tr></thead>
+      <table class="tabla chica"><thead><tr><th>Apertura</th><th>Cierre</th>{% if rol == 'institucion' %}<th data-no-sort></th>{% endif %}</tr></thead>
       <tbody>
       {% for s in horarios %}
         <tr><td>{{ s.hora_apertura }}</td><td>{{ s.hora_cierre }}</td>
@@ -82,8 +82,8 @@
 
   <section class="panel ancho">
     <h2>Eventos <span class="contador">{{ eventos|length }}</span></h2>
-    <table class="tabla chica">
-      <thead><tr><th>Evento</th><th>Inicio</th><th>Fin</th><th>Situación</th>{% if rol == 'institucion' %}<th></th>{% endif %}</tr></thead>
+    <table data-tabla-interactiva class="tabla chica">
+      <thead><tr><th>Evento</th><th>Inicio</th><th>Fin</th><th>Situación</th>{% if rol == 'institucion' %}<th data-no-sort></th>{% endif %}</tr></thead>
       <tbody>
       {% for ev in eventos %}
         <tr><td>{{ ev.nombre_evento }}</td><td>{{ ev.fecha_inicio|b1_fecha }}</td><td>{{ ev.fecha_fin|b1_fecha }}</td>
@@ -102,7 +102,7 @@
   <section class="panel ancho">
     <h2>Realidad aumentada</h2>
     {% if anclajes %}
-      <div class="tabla-caja"><table class="tabla chica"><thead><tr><th>Recurso 3D</th><th>Posición</th><th class="num">Alt. suelo (m)</th><th>Azimut / incl. / rot.</th><th class="num">Radio (m)</th><th class="num">Escala</th>{% if rol == 'institucion' %}<th></th>{% endif %}</tr></thead><tbody>
+      <div class="tabla-caja"><table data-tabla-interactiva class="tabla chica"><thead><tr><th>Recurso 3D</th><th>Posición</th><th class="num">Alt. suelo (m)</th><th>Azimut / incl. / rot.</th><th class="num">Radio (m)</th><th class="num">Escala</th>{% if rol == 'institucion' %}<th data-no-sort></th>{% endif %}</tr></thead><tbody>
       {% for a in anclajes %}
         <tr><td class="corto">{{ a.identificador_recurso_3d }}</td>
             <td>{{ a.latitud|b1_coord }}, {{ a.longitud|b1_coord }}</td>
@@ -129,7 +129,7 @@
     {% if rutas is none %}
       <p class="menor">Esta sección se activa cuando las tablas de rutas (Bloque 2) estén creadas y autorizadas para su rol.</p>
     {% elif rutas %}
-      <table class="tabla chica"><thead><tr><th>Ruta</th><th>Municipio</th><th>Dificultad</th><th>Orden</th></tr></thead><tbody>
+      <table data-tabla-interactiva class="tabla chica"><thead><tr><th>Ruta</th><th>Municipio</th><th>Dificultad</th><th>Orden</th></tr></thead><tbody>
       {% for r in rutas %}<tr><td>{{ r.nombre_ruta }}</td><td>{{ r.nombre_municipio }}</td><td>{{ r.nivel_dificultad }}</td><td class="num">{{ r.orden }}</td></tr>{% endfor %}
       </tbody></table>
     {% else %}

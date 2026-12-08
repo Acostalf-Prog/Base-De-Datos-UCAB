@@ -15,8 +15,8 @@
 <section class="panel">
   <h2>Categorías <span class="contador">{{ categorias|length }}</span></h2>
   {{ alta('categoria', (), request.full_path.rstrip('?'), 'Nueva categoría', 'Ej.: Museo') }}
-  <div class="tabla-caja"><table class="tabla chica">
-    <thead><tr><th>Categoría</th><th>Dependientes</th><th>Acciones</th></tr></thead>
+  <div class="tabla-caja"><table data-tabla-interactiva class="tabla chica">
+    <thead><tr><th>Categoría</th><th>Dependientes</th><th data-no-sort>Acciones</th></tr></thead>
     <tbody>
     {% for f in categorias %}
       <tr>

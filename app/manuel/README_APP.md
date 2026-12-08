@@ -45,8 +45,16 @@ Tomados de la Entrega 1 (RC-04, M-04, CRUD-04, RR-07, RR-08 y RR-09):
 * **Ruta de baja valoración.** Se destaca si el promedio de calificación o de seguridad es inferior a 3 sobre 5 (umbral `UMBRAL_VALORACION_BAJA`, ajustable): es el insumo con el que la institución detecta rutas mal valoradas.
 * **Código de reseña.** Correlativo `RES-0001`, `RES-0002`…; la fecha de emisión es la del servidor.
 
-### CRUD-08: por qué solo se cambia el nombre de lo que no tiene dependientes
-Los nombres son parte de la clave primaria de la que cuelgan los demás registros (hitos, rutas, vías) y Oracle no actualiza claves en cascada. Por eso «eliminar solo si no tiene dependientes» (Entrega 1) se aplica también al cambio de nombre. La aplicación lo comprueba antes y explica cuántos dependientes hay; la clave foránea de Oracle lo vuelve a exigir (ORA-02292). Las altas ignoran mayúsculas y tildes para evitar duplicados («Sucre» y «SUCRE»), y no admiten los caracteres `| ~ < > " \`, que otros módulos usan como separadores.
+### CRUD-08: cambio de nombre y eliminación con dependientes
+Los nombres son parte de la clave primaria de la que cuelgan los demás registros (hitos, rutas, vías) y Oracle no actualiza claves en cascada. Se resuelve así:
+* **Eliminar:** la aplicación ya no comprueba nada. Envía el `DELETE` y es el SGBD quien lo rechaza con la clave foránea (ORA-02292) cuando hay dependientes; `errores.py` traduce el error a un mensaje claro.
+* **Cambiar el nombre de una categoría** (permitido aunque tenga hitos o rutas): lo hace `PKG_CATEGORIA.RENOMBRAR` (script 04) en una sola transacción: crea la categoría con el nombre nuevo, reasigna `CLASIFICA` (Bloque 1) y `TEMATIZA` (Bloque 2) y elimina la anterior; si algo falla no queda nada a medias. `ROL_ADMINISTRADOR` solo recibe `EXECUTE` sobre el paquete (script 06), no escritura sobre las tablas hijas. La regla de Pablo `validar_acceso_tipo_ruta` admite a `APP_ADMINISTRADOR` precisamente para este caso.
+* **Estado, municipio y parroquia:** el nombre forma parte de claves compuestas de los tres bloques, así que solo se renombran los que no tienen dependientes (la aplicación lo explica y la clave foránea lo vuelve a exigir).
+Las altas ignoran mayúsculas y tildes para evitar duplicados («Sucre» y «SUCRE»), y no admiten los caracteres `| ~ < > " \`, que otros módulos usan como separadores.
+
+### Tablas: búsqueda, orden por columna y paginado
+* Hitos, anclajes cercanos (F-05) y evaluaciones (F-04): en el servidor, con SQL (`ORDER BY` con lista blanca y `OFFSET … FETCH`).
+* Las demás tablas (auditoría, categorías, territorio, observatorio, «mis evaluaciones» y las subtablas de la ficha) usan `static/tablas.js`: búsqueda, orden por clic en el encabezado y paginado, activados con el atributo `data-tabla-interactiva`.
 
 ## Requisitos
 1. Contenedor `oracle-rutas` encendido, con los scripts 01, 04, 05, **05d y 91** (F-04) y 06 ejecutados (el 06 crea también la cuenta `APP_ADMINISTRADOR` de F-08). El 05d va después de los datos de Pablo (`pablo/05_pablo_datos.sql`) y el 91 al final. Orden de una reconstrucción completa: `run_all.sql` (que carga los scripts 01 a 05 de los tres integrantes), luego `manuel/05d_manuel_recorridos_evaluaciones.sql` y `manuel/91_manuel_rr08_rr09.sql`, después los tres scripts 06 como `SYSTEM` y, por último, los scripts de prueba 07, 08 y 10.
