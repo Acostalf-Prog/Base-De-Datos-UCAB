@@ -365,6 +365,8 @@ CREATE OR REPLACE PACKAGE BODY pkg_b2_integridad AS
   BEGIN
     IF v_usuario = 'RUTAS' THEN
       RETURN;
+    ELSIF v_usuario = 'APP_ADMINISTRADOR' THEN
+      RETURN;  -- renombrado de categorías vía PKG_CATEGORIA (la cuenta no tiene permisos directos sobre TEMATIZA)
     ELSIF v_usuario = 'APP_ENTE' THEN
       v_tipo_esperado := 'FIJA';
     ELSIF v_usuario = 'APP_VISITANTE' THEN
