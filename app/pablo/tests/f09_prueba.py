@@ -2,6 +2,7 @@
 import json
 import sys
 from datetime import date, datetime
+from html.parser import HTMLParser
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -37,6 +38,27 @@ FUNCIONARIO = dict(rif_institucion="G-20001234-1",
 ESCENARIO = "viable"
 ESTADO_INCIDENCIA = "preliminar"
 FECHA_INCIDENCIA = datetime(2026, 2, 1)
+
+
+class SelectOptionParser(HTMLParser):
+    def __init__(self, nombre):
+        super().__init__()
+        self.nombre = nombre
+        self.seleccionado = False
+        self.valores = []
+
+    def handle_starttag(self, tag, attrs):
+        atributos = dict(attrs)
+        if tag == "select":
+            self.seleccionado = atributos.get("name") == self.nombre
+        elif tag == "option" and self.seleccionado:
+            valor = atributos.get("value")
+            if valor:
+                self.valores.append(valor)
+
+    def handle_endtag(self, tag):
+        if tag == "select":
+            self.seleccionado = False
 
 
 def _obstaculos():
@@ -149,6 +171,8 @@ def main():
     ESCENARIO = "restricciones"
     texto = c.get("/reporte/rc-09?ruta=" + CLAVE_RUTA).get_data(as_text=True)
     assert "Alerta · incidencia vencida sin prórroga justificada" in texto
+    assert "Viabilidad · RC-09" in texto
+    assert "REPORTE RC-09 · VIABILIDAD" in texto
     assert "Carlos Mendoza" in texto
     assert "consulta del" in texto
     ESTADO_INCIDENCIA = "preliminar"
@@ -171,6 +195,8 @@ def main():
     assert respuesta.status_code == 200
     texto = respuesta.get_data(as_text=True)
     assert "Gestión de incidencias" in texto
+    assert "Incidencias</a>" in texto
+    assert "Viabilidad · RC-09" in texto
     assert "Seleccionar" in texto
     assert "Verificar y activar" not in texto
     respuesta = c.get("/incidencias?numero_reporte=4001")
@@ -210,10 +236,15 @@ def main():
 
     ESTADO_INCIDENCIA = "preliminar"
     c, token = cliente("institucion")
+    respuesta = c.get("/incidencias?numero_reporte=4001")
+    parser = SelectOptionParser("funcionario")
+    parser.feed(respuesta.get_data(as_text=True))
+    assert len(parser.valores) == 1
+    assert json.loads(parser.valores[0]) == [
+        "G-20001234-1", "Carlos Mendoza"]
     respuesta = c.post("/incidencias/accion/verificar", data={
         "csrf": token, "numero_reporte": "4001", "severidad": "crítica",
-        "funcionario": json.dumps(
-            ["G-20001234-1", "Carlos Mendoza"]),
+        "funcionario": parser.valores[0],
     })
     assert respuesta.status_code == 302
     assert any("pkg_b2_gestion_incidencias.verificar_incidencia" in sql
@@ -249,10 +280,13 @@ def main():
     ESTADO_INCIDENCIA = "activa"
 
     c, token = cliente("institucion")
+    respuesta = c.get("/incidencias?numero_reporte=4001")
+    parser = SelectOptionParser("funcionario")
+    parser.feed(respuesta.get_data(as_text=True))
+    assert len(parser.valores) == 1
     respuesta = c.post("/incidencias/accion/cerrar", data={
         "csrf": token, "numero_reporte": "4001",
-        "funcionario": json.dumps(
-            ["G-20001234-1", "Carlos Mendoza"]),
+        "funcionario": parser.valores[0],
     })
     assert respuesta.status_code == 302
     assert any("pkg_b2_gestion_incidencias.cerrar_incidencia" in sql

@@ -14,10 +14,10 @@
     <nav>
       <a class="{{ 'activo' if request.endpoint == 'bloque2.rutas' }}" href="{{ url_for('bloque2.rutas') }}">Rutas · F-02</a>
       <a class="{{ 'activo' if request.endpoint == 'bloque2.reporte_rc02' }}" href="{{ url_for('bloque2.reporte_rc02') }}">Reporte RC-02</a>
-      <a class="{{ 'activo' if request.endpoint == 'bloque2.reporte_rc06' }}" href="{{ url_for('bloque2.reporte_rc06') }}">Transbordos · F-06</a>
-      {% if b2.rol in ('institucion', 'ente') %}<a class="{{ 'activo' if request.endpoint == 'bloque2.transbordos' }}" href="{{ url_for('bloque2.transbordos') }}">Gestión F-06</a>{% endif %}
-      <a class="{{ 'activo' if request.endpoint == 'bloque2.reporte_rc09' }}" href="{{ url_for('bloque2.reporte_rc09') }}">Viabilidad · F-09</a>
-      {% if b2.rol in ('institucion', 'ente') %}<a class="{{ 'activo' if request.endpoint == 'bloque2.incidencias' }}" href="{{ url_for('bloque2.incidencias') }}">Incidencias · F-09</a>{% endif %}
+      <a class="{{ 'activo' if request.endpoint == 'bloque2.reporte_rc06' }}" href="{{ url_for('bloque2.reporte_rc06') }}">Transbordos · RC-06</a>
+      {% if b2.rol in ('institucion', 'ente') %}<a class="{{ 'activo' if request.endpoint == 'bloque2.transbordos' }}" href="{{ url_for('bloque2.transbordos') }}">Infraestructura</a>{% endif %}
+      <a class="{{ 'activo' if request.endpoint == 'bloque2.reporte_rc09' }}" href="{{ url_for('bloque2.reporte_rc09') }}">Viabilidad · RC-09</a>
+      {% if b2.rol in ('institucion', 'ente') %}<a class="{{ 'activo' if request.endpoint == 'bloque2.incidencias' }}" href="{{ url_for('bloque2.incidencias') }}">Incidencias</a>{% endif %}
     </nav>
     {% if b2.rol %}<span class="actor">Actor: <strong>{{ b2.etiquetas_rol.get(b2.rol, b2.rol) }}</strong></span>{% if b2.url_salir %}<form method="post" action="{{ b2.url_salir }}" style="display:inline"><input type="hidden" name="csrf" value="{{ b2.csrf_token() }}"><button type="submit">Cerrar sesión</button></form>{% endif %}{% else %}<span class="actor">Sin sesión iniciada</span>{% endif %}
   </div>

@@ -1,6 +1,7 @@
 """Pruebas basicas de F-06 sin una conexion real a Oracle."""
 import json
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -21,6 +22,27 @@ VIA = dict(nombre_estado="Distrito Capital", nombre_municipio="Libertador",
 CLAVE_VIA = json.dumps(
     ["Distrito Capital", "Libertador", "Avenida Universidad"],
     ensure_ascii=False, separators=(",", ":"))
+
+
+class SelectOptionParser(HTMLParser):
+    def __init__(self, nombre):
+        super().__init__()
+        self.nombre = nombre
+        self.seleccionado = False
+        self.valores = []
+
+    def handle_starttag(self, tag, attrs):
+        atributos = dict(attrs)
+        if tag == "select":
+            self.seleccionado = atributos.get("name") == self.nombre
+        elif tag == "option" and self.seleccionado:
+            valor = atributos.get("value")
+            if valor:
+                self.valores.append(valor)
+
+    def handle_endtag(self, tag):
+        if tag == "select":
+            self.seleccionado = False
 
 
 def sim_consultar(rol, sql, binds=None):
@@ -123,10 +145,16 @@ def main():
     assert respuesta.status_code == 200
     texto = respuesta.get_data(as_text=True)
     assert "Nueva parada" in texto
-    assert "Reporte RC-06" in texto
+    assert "Transbordos · RC-06" in texto
+    assert "Infraestructura" in texto
     assert "Localización de puntos de transbordo" not in texto
     assert "Reordenar" not in texto and "Mover" not in texto
     assert "Seleccionar / editar" in texto
+    parser = SelectOptionParser("territorio")
+    parser.feed(texto)
+    assert len(parser.valores) == 1
+    assert json.loads(parser.valores[0]) == [
+        "Distrito Capital", "Libertador"]
 
     respuesta = c.get("/transbordos?tipo=via&clave=" + CLAVE_VIA)
     assert respuesta.status_code == 200
@@ -145,7 +173,7 @@ def main():
 
     c, token = cliente("institucion")
     respuesta = c.post("/transbordos/accion/via-crear", data={
-        "csrf": token, "territorio": '["Distrito Capital","Libertador"]',
+        "csrf": token, "territorio": parser.valores[0],
         "nombre_via": "Nueva avenida", "tipo": "avenida",
         "condicion_terreno": "Asfalto", "estado_via": "habilitada",
         "modos": ["a pie"], "asociar_ruta": CLAVE_RUTA,
