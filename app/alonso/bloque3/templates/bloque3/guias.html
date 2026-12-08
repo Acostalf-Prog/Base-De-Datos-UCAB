@@ -10,6 +10,10 @@
   <span class="bloque3-listado__total">{{ guias|length }} guías</span>
 </header>
 
+{% if rol == 'guia' %}
+  <p><a class="bloque3-cta" href="{{ url_for('bloque3.editar_guia') }}">Editar mi perfil</a></p>
+{% endif %}
+
 {% if guias %}
   <div class="bloque3-tabla-contenedor">
     <table class="bloque3-tabla">

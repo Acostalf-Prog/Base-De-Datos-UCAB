@@ -199,6 +199,22 @@ class PruebasListadosBloque3(unittest.TestCase):
             {"codigo_licencia": "G-0231", "rtn": "RTN-04512"},
         )
 
+    def test_reporte_rc10_requiere_visitante(self):
+        with patch("alonso.bloque3.rutas.q.rutas_rc10", return_value=[]), \
+             patch("alonso.bloque3.rutas.q.categorias_rc03", return_value=[]), \
+             patch("alonso.bloque3.rutas.q.obtener_visitante", return_value=None):
+            respuesta = self.cliente("visitante").get("/bloque3/rc-10")
+            self.assertEqual(respuesta.status_code, 200)
+
+    def test_reporte_rc07_visible_para_ente(self):
+        with patch("alonso.bloque3.rutas.q.rutas_rc03", return_value=[]):
+            respuesta = self.cliente("ente").get("/bloque3/rc-07")
+            self.assertEqual(respuesta.status_code, 200)
+
+    def test_editar_visitante_requiere_documento(self):
+        respuesta = self.cliente("visitante").get("/bloque3/visitante/editar")
+        self.assertEqual(respuesta.status_code, 403)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,6 +10,10 @@
   <span class="bloque3-listado__total">{{ visitantes|length }} perfiles</span>
 </header>
 
+{% if rol == 'visitante' %}
+  <p><a class="bloque3-cta" href="{{ url_for('bloque3.editar_visitante') }}">Editar mi perfil</a></p>
+{% endif %}
+
 {% if visitantes %}
   <div class="bloque3-tabla-contenedor">
     <table class="bloque3-tabla">

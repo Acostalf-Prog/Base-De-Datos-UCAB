@@ -10,6 +10,18 @@
   <span class="bloque3-listado__total">{{ credenciales|length }} credenciales</span>
 </header>
 
+<form method="post" action="{{ url_for('bloque3.gestionar_credencial') }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label for="codigo_verificacion">Código de verificación</label>
+  <input id="codigo_verificacion" name="codigo_verificacion" required>
+  <label for="estado">Acción</label>
+  <select id="estado" name="estado" required>
+    <option value="canjeado">Canjear</option>
+    <option value="cancelado">Cancelar</option>
+  </select>
+  <button type="submit">Actualizar credencial</button>
+</form>
+
 {% if credenciales %}
   <div class="bloque3-tabla-contenedor">
     <table class="bloque3-tabla">

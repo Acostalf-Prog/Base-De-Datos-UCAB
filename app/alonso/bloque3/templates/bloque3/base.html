@@ -50,10 +50,20 @@
         Credenciales
       </a>
     {% endif %}
+    {% if rol in ['visitante', 'comercio', 'guia', 'ente'] %}
+      <a href="{{ url_for('bloque3.reporte_rc07') }}"
+         {% if request.endpoint == 'bloque3.reporte_rc07' %}aria-current="page"{% endif %}>
+        Promociones · RC-07
+      </a>
+    {% endif %}
     {% if rol == 'visitante' %}
       <a href="{{ url_for('bloque3.reporte_rc03') }}"
          {% if request.endpoint == 'bloque3.reporte_rc03' %}aria-current="page"{% endif %}>
         Servicios por ruta · RC-03
+      </a>
+      <a href="{{ url_for('bloque3.reporte_rc10') }}"
+         {% if request.endpoint == 'bloque3.reporte_rc10' %}aria-current="page"{% endif %}>
+        Mi itinerario · RC-10
       </a>
     {% endif %}
   </nav>

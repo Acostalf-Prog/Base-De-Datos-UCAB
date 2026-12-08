@@ -114,3 +114,93 @@ def registrar_comercio(parametros):
         except Exception:
             conexion.rollback()
             raise
+
+
+def actualizar_visitante(parametros):
+    return ejecutar(
+        "visitante",
+        [
+            (
+                """
+                UPDATE visitante
+                   SET nombres = :nombres,
+                       apellidos = :apellidos,
+                       pais_origen = :pais_origen,
+                       idioma_nativo = :idioma_nativo,
+                       grupo_sanguineo = :grupo_sanguineo,
+                       telefono_emergencia = :telefono_emergencia
+                 WHERE tipo_documento = :tipo_documento
+                   AND numero_documento = :numero_documento
+                """,
+                parametros,
+            )
+        ],
+    )
+
+
+def actualizar_accesibilidad(tipo_documento, numero_documento, valores):
+    sentencias = [
+        (
+            """
+            DELETE FROM visitante_accesibilidad
+             WHERE tipo_documento = :tipo_documento
+               AND numero_documento = :numero_documento
+            """,
+            {
+                "tipo_documento": tipo_documento,
+                "numero_documento": numero_documento,
+            },
+        )
+    ]
+    for valor in valores:
+        sentencias.append(
+            (
+                """
+                INSERT INTO visitante_accesibilidad
+                    (tipo_documento, numero_documento, accesibilidad)
+                VALUES (:tipo_documento, :numero_documento, :accesibilidad)
+                """,
+                {
+                    "tipo_documento": tipo_documento,
+                    "numero_documento": numero_documento,
+                    "accesibilidad": valor,
+                },
+            )
+        )
+    return ejecutar("visitante", sentencias)
+
+
+def actualizar_guia(parametros):
+    with _pool("guia").acquire() as conexion:
+        try:
+            with conexion.cursor() as cur:
+                cur.callproc(
+                    "pkg_b3_integridad.pr_actualizar_guia_propio",
+                    [
+                        parametros["codigo_licencia"],
+                        parametros["rtn"],
+                        parametros["anios_trayectoria"],
+                        parametros["tarifa_horaria"],
+                        parametros["zona_asignada"],
+                        parametros["acreditacion_oficial"],
+                        parametros["idioma"],
+                    ],
+                )
+            conexion.commit()
+        except Exception:
+            conexion.rollback()
+            raise
+
+
+def gestionar_credencial(codigo, nuevo_estado):
+    with _pool("ente").acquire() as conexion:
+        try:
+            with conexion.cursor() as cur:
+                cur.callproc(
+                    "pkg_b3_integridad.pr_gestionar_credencial",
+                    [codigo, nuevo_estado],
+                )
+            conexion.commit()
+        except Exception:
+            conexion.rollback()
+            raise

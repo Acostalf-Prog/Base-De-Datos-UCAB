@@ -1,0 +1,23 @@
+{% extends "bloque3/base.html" %}
+
+{% block titulo %}Editar visitante · Bloque 3{% endblock %}
+
+{% block contenido_bloque3 %}
+<h1>Mi perfil de visitante</h1>
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label for="nombres">Nombres</label>
+  <input id="nombres" name="nombres" value="{{ visitante.nombres }}" required>
+  <label for="apellidos">Apellidos</label>
+  <input id="apellidos" name="apellidos" value="{{ visitante.apellidos }}" required>
+  <label for="pais_origen">País de origen</label>
+  <input id="pais_origen" name="pais_origen" value="{{ visitante.pais_origen }}" required>
+  <label for="idioma_nativo">Idioma nativo</label>
+  <input id="idioma_nativo" name="idioma_nativo" value="{{ visitante.idioma_nativo }}" required>
+  <label for="grupo_sanguineo">Grupo sanguíneo</label>
+  <input id="grupo_sanguineo" name="grupo_sanguineo" value="{{ visitante.grupo_sanguineo or '' }}">
+  <label for="telefono_emergencia">Teléfono de emergencia</label>
+  <input id="telefono_emergencia" name="telefono_emergencia" value="{{ visitante.telefono_emergencia or '' }}">
+  <button type="submit">Guardar cambios</button>
+</form>
+{% endblock %}

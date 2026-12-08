@@ -1,0 +1,67 @@
+{% extends "bloque3/base.html" %}
+
+{% block titulo %}RC-07 · Credenciales y promociones{% endblock %}
+
+{% block contenido_bloque3 %}
+<h1>Credenciales y promociones vigentes</h1>
+
+<form method="get">
+  <label for="codigo">Código de credencial</label>
+  <input id="codigo" name="codigo" value="{{ codigo }}">
+  <label for="ruta">Ruta</label>
+  <select id="ruta" name="ruta">
+    <option value="">Selecciona una ruta</option>
+    {% for r in rutas %}
+      {% set clave = r.nombre_estado ~ '|' ~ r.nombre_municipio ~ '|' ~ r.nombre_ruta %}
+      <option value="{{ clave }}" {{ 'selected' if clave == ruta_nombre }}>
+        {{ r.nombre_ruta }} · {{ r.nombre_municipio }}, {{ r.nombre_estado }}
+      </option>
+    {% endfor %}
+  </select>
+  <button type="submit">Consultar</button>
+</form>
+
+{% if codigo %}
+  <h2>Resultado de autenticidad</h2>
+  {% if credencial %}
+    <p><strong>{{ credencial.codigo_verificacion }}</strong>: {{ credencial.estado }}</p>
+    <p>Programada: {{ credencial.fecha_hora_programada }} · Beneficiarios: {{ credencial.cantidad_beneficiarios }} · Monto: {{ credencial.monto_abonado }}</p>
+    <p>Visitante: {{ credencial.nombres or '' }} {{ credencial.apellidos or '' }}</p>
+    {% if rol in ['ente', 'comercio', 'guia'] %}
+      <form method="post" action="{{ url_for('bloque3.gestionar_credencial') }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="codigo_verificacion" value="{{ credencial.codigo_verificacion }}">
+        <label for="estado-credencial">Nueva acción</label>
+        <select id="estado-credencial" name="estado">
+          <option value="canjeado">Canjear</option>
+          <option value="cancelado">Cancelar</option>
+        </select>
+        <button type="submit">Actualizar</button>
+      </form>
+    {% endif %}
+  {% else %}
+    <p class="bloque3-vacio">La credencial no fue encontrada.</p>
+  {% endif %}
+{% endif %}
+
+{% if ruta_nombre %}
+  <h2>Experiencias vigentes</h2>
+  <table>
+    <thead><tr><th>Título</th><th>Precio</th><th>Descuento</th><th>Cupo</th><th>Vencimiento</th><th>Código</th></tr></thead>
+    <tbody>
+    {% for experiencia in experiencias %}
+      <tr>
+        <td><strong>{{ experiencia.titulo }}</strong><br>{{ experiencia.descripcion or '' }}</td>
+        <td>{{ experiencia.precio_total }}</td>
+        <td>{{ experiencia.porcentaje_descuento }}%</td>
+        <td>{{ experiencia.cupo_maximo }}</td>
+        <td>{{ experiencia.fecha_vencimiento }}</td>
+        <td>{{ experiencia.codigo_promocional or 'Sin código' }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6">No hay experiencias vigentes para esta ruta.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+{% endblock %}

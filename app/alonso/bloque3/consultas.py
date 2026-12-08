@@ -329,3 +329,225 @@ def reporte_rc03(rol, ruta, categoria, modo, latitud=None, longitud=None):
         resultado.append(fila)
 
     return puntos, resultado, punto_partida
+
+
+def obtener_visitante(rol, tipo_documento, numero_documento):
+    if rol != "visitante" or not tipo_documento or not numero_documento:
+        return None
+    return db.consultar_una(
+        rol,
+        """
+        SELECT tipo_documento,
+               numero_documento,
+               nombres,
+               apellidos,
+               pais_origen,
+               idioma_nativo,
+               grupo_sanguineo,
+               telefono_emergencia
+          FROM visitante
+         WHERE tipo_documento = :tipo_documento
+           AND numero_documento = :numero_documento
+        """,
+        {
+            "tipo_documento": tipo_documento,
+            "numero_documento": numero_documento,
+        },
+    )
+
+
+def obtener_accesibilidad(rol, tipo_documento, numero_documento):
+    if rol != "visitante" or not tipo_documento or not numero_documento:
+        return []
+    return [
+        fila["accesibilidad"]
+        for fila in db.consultar(
+            rol,
+            """
+            SELECT accesibilidad
+              FROM visitante_accesibilidad
+             WHERE tipo_documento = :tipo_documento
+               AND numero_documento = :numero_documento
+             ORDER BY accesibilidad
+            """,
+            {
+                "tipo_documento": tipo_documento,
+                "numero_documento": numero_documento,
+            },
+        )
+    ]
+
+
+def obtener_guia(rol, codigo_licencia, rtn):
+    if rol != "guia" or not codigo_licencia or not rtn:
+        return None
+    guia = db.consultar_una(
+        rol,
+        """
+        SELECT codigo_licencia,
+               rtn,
+               anios_trayectoria,
+               tarifa_horaria,
+               zona_asignada,
+               acreditacion_oficial
+          FROM guia_o_baquiano
+         WHERE codigo_licencia = :codigo_licencia
+           AND rtn = :rtn
+        """,
+        {"codigo_licencia": codigo_licencia, "rtn": rtn},
+    )
+    if guia:
+        idiomas = db.consultar(
+            rol,
+            """
+            SELECT idioma
+              FROM guia_idioma
+             WHERE codigo_licencia = :codigo_licencia
+               AND rtn = :rtn
+             ORDER BY idioma
+            """,
+            {"codigo_licencia": codigo_licencia, "rtn": rtn},
+        )
+        guia["idiomas"] = [fila["idioma"] for fila in idiomas]
+    return guia
+
+
+def verificar_credencial(rol, codigo):
+    if not codigo:
+        return None
+    return db.consultar_una(
+        rol,
+        """
+        SELECT c.codigo_verificacion,
+               c.estado,
+               c.fecha_hora_programada,
+               c.monto_abonado,
+               c.cantidad_beneficiarios,
+               c.id_objeto_reservable,
+               h.nombre_hito AS reserva_hito,
+               co.razon_social AS reserva_comercio,
+               v.nombres,
+               v.apellidos
+          FROM credencial_digital c
+          LEFT JOIN hito h
+            ON h.id_objeto_reservable = c.id_objeto_reservable
+          LEFT JOIN comercio_o_aliado co
+            ON co.id_objeto_reservable = c.id_objeto_reservable
+          LEFT JOIN visitante v
+            ON v.tipo_documento = c.tipo_documento
+           AND v.numero_documento = c.numero_documento
+         WHERE c.codigo_verificacion = :codigo
+        """,
+        {"codigo": codigo},
+    )
+
+
+def experiencias_rc07(rol, ruta):
+    if not ruta:
+        return []
+    return db.consultar(
+        rol,
+        """
+        SELECT titulo,
+               fecha_activacion,
+               fecha_vencimiento,
+               precio_total,
+               porcentaje_descuento,
+               cupo_maximo,
+               codigo_promocional,
+               descripcion
+          FROM experiencia_promocional
+         WHERE nombre_estado = :estado
+           AND nombre_municipio = :municipio
+           AND nombre_ruta = :ruta
+           AND fecha_activacion <= SYSDATE
+           AND fecha_vencimiento >= SYSDATE
+         ORDER BY fecha_vencimiento, titulo
+        """,
+        {
+            "estado": ruta[0],
+            "municipio": ruta[1],
+            "ruta": ruta[2],
+        },
+    )
+
+
+def rutas_rc10(rol, tiempo_horas, categoria=None, hora_inicio=None):
+    if tiempo_horas is None:
+        return []
+    binds = {"tiempo": tiempo_horas}
+    filtro_categoria = ""
+    if categoria:
+        filtro_categoria = """
+           AND EXISTS (
+               SELECT 1
+                 FROM tematiza t
+                WHERE t.nombre_estado = r.nombre_estado
+                  AND t.nombre_municipio = r.nombre_municipio
+                  AND t.nombre_ruta = r.nombre_ruta
+                  AND t.nombre_categoria = :categoria
+           )
+        """
+        binds["categoria"] = categoria
+    return db.consultar(
+        rol,
+        """
+        SELECT r.nombre_estado,
+               r.nombre_municipio,
+               r.nombre_ruta,
+               r.duracion_estimada,
+               r.nivel_dificultad,
+               r.mejor_horario_inicio,
+               (
+                   SELECT AVG(e.calificacion)
+                     FROM evaluacion e
+                    WHERE e.id_objeto_evaluable = r.id_objeto_evaluable
+                      AND e.marca_verificacion = 1
+               ) AS calificacion_promedio
+          FROM ruta r
+         WHERE r.duracion_estimada <= :tiempo
+        """ + filtro_categoria + """
+         ORDER BY ABS(
+                    NVL2(r.mejor_horario_inicio,
+                         TO_NUMBER(REPLACE(r.mejor_horario_inicio, ':', '.')),
+                         24)
+                 )
+        """,
+        binds,
+    )
+
+
+def guia_rc10(rol, ruta, idioma=None):
+    binds = {
+        "estado": ruta["nombre_estado"],
+        "municipio": ruta["nombre_municipio"],
+        "ruta": ruta["nombre_ruta"],
+    }
+    filtro_idioma = ""
+    if idioma:
+        filtro_idioma = " AND gi.idioma = :idioma"
+        binds["idioma"] = idioma
+    return db.consultar_una(
+        rol,
+        """
+        SELECT g.codigo_licencia,
+               g.rtn,
+               g.tarifa_horaria,
+               g.zona_asignada,
+               g.acreditacion_oficial
+          FROM acompana a
+          JOIN guia_o_baquiano g
+            ON g.codigo_licencia = a.codigo_licencia
+           AND g.rtn = a.rtn
+          JOIN guia_idioma gi
+            ON gi.codigo_licencia = g.codigo_licencia
+           AND gi.rtn = g.rtn
+         WHERE a.nombre_estado = :estado
+           AND a.nombre_municipio = :municipio
+           AND a.nombre_ruta = :ruta
+        """ + filtro_idioma + """
+         ORDER BY g.tarifa_horaria, g.codigo_licencia
+         FETCH FIRST 1 ROW ONLY
+        """,
+        binds,
+    )

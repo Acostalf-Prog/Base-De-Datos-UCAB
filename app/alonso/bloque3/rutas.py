@@ -2,11 +2,30 @@
 
 import math
 
-from flask import abort, render_template, request, session
+import oracledb
+from flask import abort, flash, redirect, render_template, request, session, url_for
 
 from . import bp
 from . import consultas as q
-from .seguridad import requiere_rol, rol_actual
+from . import db
+from .errores import mensaje_amigable
+from .seguridad import requiere_rol, rol_actual, verificar_csrf
+
+
+@bp.before_request
+def proteger_formularios():
+    if request.method == "POST":
+        verificar_csrf()
+
+
+@bp.errorhandler(oracledb.Error)
+def error_oracle(exc):
+    texto, tipo = mensaje_amigable(exc)
+    return render_template(
+        "bloque3/error.html",
+        mensaje=texto,
+        tipo=tipo,
+    ), 503 if tipo == "conexion" else 500
 
 
 def _coordenada(nombre, minimo, maximo):
@@ -105,6 +124,173 @@ def credenciales():
     return render_template(
         "bloque3/credenciales.html",
         credenciales=q.listar_credenciales(rol),
+    )
+
+
+@bp.route("/visitante/editar", methods=["GET", "POST"])
+@requiere_rol("visitante")
+def editar_visitante():
+    tipo_documento = session.get("tipo_documento")
+    numero_documento = session.get("numero_documento")
+    if not tipo_documento or not numero_documento:
+        abort(403, description="La sesión no contiene la identidad del visitante.")
+
+    if request.method == "POST":
+        parametros = {
+            "tipo_documento": tipo_documento,
+            "numero_documento": numero_documento,
+            "nombres": (request.form.get("nombres") or "").strip(),
+            "apellidos": (request.form.get("apellidos") or "").strip(),
+            "pais_origen": (request.form.get("pais_origen") or "").strip(),
+            "idioma_nativo": (request.form.get("idioma_nativo") or "").strip(),
+            "grupo_sanguineo": (request.form.get("grupo_sanguineo") or "").strip() or None,
+            "telefono_emergencia": (request.form.get("telefono_emergencia") or "").strip() or None,
+        }
+        if not all(parametros[c] for c in ("nombres", "apellidos", "pais_origen", "idioma_nativo")):
+            abort(400, description="Complete los datos obligatorios.")
+
+        db.actualizar_visitante(parametros)
+        flash("Perfil de visitante actualizado.", "ok")
+        return redirect(url_for("bloque3.visitantes"))
+
+    visitante = q.obtener_visitante(
+        rol_actual(),
+        tipo_documento,
+        numero_documento,
+    )
+    if visitante is None:
+        abort(404, description="No existe el perfil del visitante.")
+    return render_template(
+        "bloque3/visitante_editar.html",
+        visitante=visitante,
+        seleccionados=q.obtener_accesibilidad(
+            rol_actual(),
+            tipo_documento,
+            numero_documento,
+        ),
+    )
+
+
+@bp.route("/guia/editar", methods=["GET", "POST"])
+@requiere_rol("guia")
+def editar_guia():
+    codigo_licencia = session.get("codigo_licencia")
+    rtn = session.get("rtn")
+    if not codigo_licencia or not rtn:
+        abort(403, description="La sesión no contiene la licencia del guía.")
+
+    if request.method == "POST":
+        try:
+            anios = int(request.form.get("anios_trayectoria") or "-1")
+            tarifa = float(request.form.get("tarifa_horaria") or "-1")
+        except ValueError:
+            abort(400, description="La trayectoria y la tarifa deben ser números.")
+
+        idioma = (request.form.get("idioma") or "").strip()
+        if not idioma:
+            abort(400, description="Debe indicar al menos un idioma.")
+
+        db.actualizar_guia({
+            "codigo_licencia": codigo_licencia,
+            "rtn": rtn,
+            "anios_trayectoria": anios,
+            "tarifa_horaria": tarifa,
+            "zona_asignada": (request.form.get("zona_asignada") or "").strip(),
+            "acreditacion_oficial": (request.form.get("acreditacion_oficial") or "").strip(),
+            "idioma": idioma,
+        })
+        flash("Perfil de guía actualizado.", "ok")
+        return redirect(url_for("bloque3.guias"))
+
+    guia = q.obtener_guia(rol_actual(), codigo_licencia, rtn)
+    if guia is None:
+        abort(404, description="No existe el perfil del guía.")
+    return render_template("bloque3/guia_editar.html", guia=guia)
+
+
+@bp.post("/credenciales/gestionar")
+@requiere_rol("ente", "comercio", "guia")
+def gestionar_credencial():
+    codigo = (request.form.get("codigo_verificacion") or "").strip()
+    nuevo_estado = (request.form.get("estado") or "").strip()
+    if not codigo:
+        abort(400, description="Indique el código de verificación.")
+    if nuevo_estado not in ("canjeado", "cancelado"):
+        abort(400, description="El estado solicitado no es válido.")
+
+    db.gestionar_credencial(codigo, nuevo_estado)
+    flash("Estado de la credencial actualizado.", "ok")
+    return redirect(url_for("bloque3.credenciales"))
+
+
+@bp.route("/rc-07")
+@requiere_rol("visitante", "comercio", "guia", "ente")
+def reporte_rc07():
+    codigo = (request.args.get("codigo") or "").strip()
+    ruta_nombre = (request.args.get("ruta") or "").strip()
+    ruta = None
+    if ruta_nombre:
+        partes = ruta_nombre.split("|", 2)
+        if len(partes) != 3:
+            abort(400, description="La ruta seleccionada no es válida.")
+        ruta = partes
+
+    credencial = q.verificar_credencial(rol_actual(), codigo) if codigo else None
+    experiencias = q.experiencias_rc07(rol_actual(), ruta) if ruta else []
+    rutas = q.rutas_rc03(rol_actual())
+    return render_template(
+        "bloque3/reporte_rc07.html",
+        codigo=codigo,
+        ruta_nombre=ruta_nombre,
+        rutas=rutas,
+        credencial=credencial,
+        experiencias=experiencias,
+    )
+
+
+@bp.route("/rc-10")
+@requiere_rol("visitante")
+def reporte_rc10():
+    try:
+        tiempo = float(request.args.get("tiempo") or "0")
+    except ValueError:
+        abort(400, description="El tiempo disponible no es válido.")
+    categoria = (request.args.get("categoria") or "").strip() or None
+    municipio = (request.args.get("municipio") or "").strip() or None
+
+    if tiempo <= 0:
+        tiempo = None
+
+    rutas = q.rutas_rc10(
+        rol_actual(),
+        tiempo,
+        categoria,
+        request.args.get("hora"),
+    )
+    if municipio:
+        rutas = [ruta for ruta in rutas if ruta["nombre_municipio"] == municipio]
+
+    categorias = q.categorias_rc03(rol_actual())
+    visita = q.obtener_visitante(
+        rol_actual(),
+        session.get("tipo_documento"),
+        session.get("numero_documento"),
+    )
+    for ruta in rutas:
+        ruta["guia_sugerido"] = q.guia_rc10(
+            rol_actual(),
+            ruta,
+            visita["idioma_nativo"] if visita else None,
+        )
+    return render_template(
+        "bloque3/reporte_rc10.html",
+        rutas=rutas,
+        categorias=categorias,
+        categoria=categoria,
+        municipio=municipio,
+        tiempo=request.args.get("tiempo", ""),
+        hora=request.args.get("hora", ""),
+        visita=visita,
     )
 
 

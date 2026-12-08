@@ -1,7 +1,7 @@
 -- =====================================================================
 -- RutasVenezuela · Segunda Entrega · Sistemas de Bases de Datos (UCAB)
 -- Script 04 · Integridad explícita PL/SQL del Bloque 3
--- Autoría: Alonso Enrique Acosta Vera 
+-- Autoría: Alonso Enrique Acosta Vera
 -- =====================================================================
 
 SET DEFINE OFF
@@ -82,6 +82,16 @@ CREATE OR REPLACE PACKAGE pkg_b3_integridad AS
     p_anios_trayectoria IN guia_o_baquiano.anios_trayectoria%TYPE,
     p_tarifa_horaria    IN guia_o_baquiano.tarifa_horaria%TYPE,
     p_exigir_idioma     IN BOOLEAN DEFAULT TRUE
+  );
+
+  PROCEDURE pr_actualizar_guia_propio(
+    p_codigo_licencia     IN guia_o_baquiano.codigo_licencia%TYPE,
+    p_rtn                 IN guia_o_baquiano.rtn%TYPE,
+    p_anios_trayectoria   IN guia_o_baquiano.anios_trayectoria%TYPE,
+    p_tarifa_horaria      IN guia_o_baquiano.tarifa_horaria%TYPE,
+    p_zona_asignada       IN guia_o_baquiano.zona_asignada%TYPE,
+    p_acreditacion_oficial IN guia_o_baquiano.acreditacion_oficial%TYPE,
+    p_idioma              IN guia_idioma.idioma%TYPE
   );
 
   PROCEDURE pr_validar_visitante(
@@ -475,6 +485,63 @@ CREATE OR REPLACE PACKAGE BODY pkg_b3_integridad AS
     END IF;
   END pr_validar_guia;
 
+  PROCEDURE pr_actualizar_guia_propio(
+    p_codigo_licencia      IN guia_o_baquiano.codigo_licencia%TYPE,
+    p_rtn                  IN guia_o_baquiano.rtn%TYPE,
+    p_anios_trayectoria    IN guia_o_baquiano.anios_trayectoria%TYPE,
+    p_tarifa_horaria       IN guia_o_baquiano.tarifa_horaria%TYPE,
+    p_zona_asignada        IN guia_o_baquiano.zona_asignada%TYPE,
+    p_acreditacion_oficial IN guia_o_baquiano.acreditacion_oficial%TYPE,
+    p_idioma               IN guia_idioma.idioma%TYPE
+  ) IS
+  BEGIN
+    IF p_anios_trayectoria < 0 OR p_tarifa_horaria <= 0
+       OR TRIM(p_zona_asignada) IS NULL
+       OR TRIM(p_acreditacion_oficial) IS NULL
+       OR TRIM(p_idioma) IS NULL THEN
+      RAISE_APPLICATION_ERROR(
+        err_guia_vis_valores,
+        'RR-32: Los datos del guía no cumplen las reglas requeridas.'
+      );
+    END IF;
+
+    UPDATE guia_o_baquiano
+       SET anios_trayectoria = p_anios_trayectoria,
+           tarifa_horaria = p_tarifa_horaria,
+           zona_asignada = TRIM(p_zona_asignada),
+           acreditacion_oficial = TRIM(p_acreditacion_oficial)
+     WHERE codigo_licencia = p_codigo_licencia
+       AND rtn = p_rtn;
+
+    IF SQL%ROWCOUNT <> 1 THEN
+      RAISE_APPLICATION_ERROR(-20032, 'El perfil del guía no existe.');
+    END IF;
+
+    MERGE INTO guia_idioma destino
+    USING (
+      SELECT p_codigo_licencia AS codigo_licencia,
+             p_rtn AS rtn,
+             TRIM(p_idioma) AS idioma
+        FROM dual
+    ) origen
+       ON (
+         destino.codigo_licencia = origen.codigo_licencia
+         AND destino.rtn = origen.rtn
+         AND destino.idioma = origen.idioma
+       )
+    WHEN NOT MATCHED THEN
+      INSERT (codigo_licencia, rtn, idioma)
+      VALUES (origen.codigo_licencia, origen.rtn, origen.idioma);
+
+    pr_validar_guia(
+      p_codigo_licencia,
+      p_rtn,
+      p_anios_trayectoria,
+      p_tarifa_horaria,
+      TRUE
+    );
+  END pr_actualizar_guia_propio;
+
   PROCEDURE pr_validar_visitante(
     p_tipo_documento IN visitante.tipo_documento%TYPE
   ) IS
@@ -810,7 +877,7 @@ SHOW ERRORS TRIGGER trg_b3_cat_validador_guia_stmt
 -- =====================================================================
 -- RutasVenezuela · Segunda Entrega · Sistemas de Bases de Datos (UCAB)
 -- Script 05 · CRUD controlado PL/SQL del Bloque 3
--- Autoría: Alonso Enrique Acosta Vera 
+-- Autoría: Alonso Enrique Acosta Vera
 -- =====================================================================
 
 -- ---------- 1. Especificación del Paquete del Bloque 3 ----------

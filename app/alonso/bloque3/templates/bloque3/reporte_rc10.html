@@ -1,0 +1,54 @@
+{% extends "bloque3/base.html" %}
+
+{% block titulo %}RC-10 · Itinerario personalizado{% endblock %}
+
+{% block contenido_bloque3 %}
+<h1>Itinerario personalizado</h1>
+
+<form method="get">
+  <label for="tiempo">Tiempo disponible (horas)</label>
+  <input id="tiempo" name="tiempo" type="number" min="0.25" step="0.25" value="{{ tiempo }}">
+  <label for="categoria">Categoría de interés</label>
+  <select id="categoria" name="categoria">
+    <option value="">Todas</option>
+    {% for c in categorias %}
+      <option value="{{ c }}" {{ 'selected' if c == categoria }}>{{ c }}</option>
+    {% endfor %}
+  </select>
+  <label for="municipio">Municipio</label>
+  <input id="municipio" name="municipio" value="{{ municipio or '' }}">
+  <label for="hora">Hora de inicio</label>
+  <input id="hora" name="hora" type="time" value="{{ hora }}">
+  <button type="submit">Buscar rutas</button>
+</form>
+
+{% if visita %}
+  <p>Perfil aplicado: {{ visita.nombres }} {{ visita.apellidos }} · Idioma: {{ visita.idioma_nativo }}</p>
+{% endif %}
+
+<table>
+  <thead><tr><th>Posición</th><th>Ruta</th><th>Origen</th><th>Duración</th><th>Dificultad</th><th>Mejor hora</th><th>Calificación</th><th>Guía sugerido</th></tr></thead>
+  <tbody>
+  {% for ruta in rutas %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td><strong>{{ ruta.nombre_ruta }}</strong></td>
+      <td>{{ ruta.nombre_municipio }}, {{ ruta.nombre_estado }}</td>
+      <td>{{ ruta.duracion_estimada }} h</td>
+      <td>{{ ruta.nivel_dificultad }}</td>
+      <td>{{ ruta.mejor_horario_inicio or 'No indicado' }}</td>
+      <td>{{ ruta.calificacion_promedio or 'Sin evaluaciones' }}</td>
+      <td>
+        {% if ruta.guia_sugerido %}
+          {{ ruta.guia_sugerido.codigo_licencia }} / {{ ruta.guia_sugerido.rtn }} · {{ ruta.guia_sugerido.tarifa_horaria }} por hora
+        {% else %}
+          Sin guía compatible
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7">Indique los criterios o no hay rutas disponibles.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
