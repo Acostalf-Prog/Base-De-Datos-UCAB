@@ -221,8 +221,9 @@ WHEN NOT MATCHED THEN
 
 MERGE INTO opera_cerca destino
 USING (
-  SELECT 'J-50111111-1', 'Distrito Capital', 'Libertador', 'Catedral',
-         'Plaza Bolívar de Caracas' FROM dual
+  SELECT 'J-50111111-1' rif_comercio, 'Distrito Capital' nombre_estado,
+         'Libertador' nombre_municipio, 'Catedral' nombre_parroquia,
+         'Plaza Bolívar de Caracas' nombre_hito FROM dual
   UNION ALL
   SELECT 'J-50111111-1', 'Distrito Capital', 'Libertador', 'Catedral',
          'Catedral de Caracas' FROM dual
