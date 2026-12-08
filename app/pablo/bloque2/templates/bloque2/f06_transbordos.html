@@ -1,5 +1,5 @@
 {% extends "bloque2/base.html" %}
-{% block titulo %}F-06 · Reporte RC-06{% endblock %}
+{% block titulo %}F-06 · Transbordos (RC-06){% endblock %}
 {% block contenido %}
 <div class="mock-screen">
   <div class="cabecera">
@@ -10,7 +10,7 @@
     </div>
     <div class="acciones noimprimir">
       {% if b2.rol in ('institucion', 'ente') %}
-      <a class="boton secundario" href="{{ url_for('bloque2.transbordos') }}">Gestionar infraestructura</a>
+      <a class="boton secundario" href="{{ url_for('bloque2.transbordos') }}">Infraestructura</a>
       {% endif %}
       <button class="boton" type="button" onclick="window.print()">Imprimir / Guardar PDF</button>
     </div>

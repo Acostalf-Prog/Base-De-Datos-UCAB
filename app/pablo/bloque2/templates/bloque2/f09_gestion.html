@@ -11,7 +11,7 @@
       <p class="sub">Seleccione un reporte para revisar y ejecutar las acciones disponibles según su estado.</p>
     </div>
     <div class="acciones noimprimir">
-      <a class="boton secundario" href="{{ url_for('bloque2.reporte_rc09') }}">Reporte RC-09</a>
+      <a class="boton secundario" href="{{ url_for('bloque2.reporte_rc09') }}">Viabilidad · RC-09</a>
     </div>
   </div>
 
@@ -54,7 +54,7 @@
       {{ csrf() }}{{ volver() }}<input type="hidden" name="numero_reporte" value="{{ seleccionado.numero_reporte }}">
       <h3>Verificar reporte</h3>
       <label>Severidad ratificada<select name="severidad" required>{% for severidad in severidades %}<option value="{{ severidad }}" {{ 'selected' if severidad == seleccionado.severidad }}>{{ severidad|capitalize }}</option>{% endfor %}</select></label>
-      <label>Funcionario<select name="funcionario" required><option value="">Seleccione…</option>{% for f in funcionarios %}<option value="{{ [f.rif_institucion, f.nombre_funcionario]|tojson }}">{{ f.nombre_funcionario }} · {{ f.rif_institucion }}</option>{% endfor %}</select></label>
+      <label>Funcionario<select name="funcionario" required><option value="">Seleccione…</option>{% for f in funcionarios %}<option value="{{ [f.rif_institucion, f.nombre_funcionario]|tojson|forceescape }}">{{ f.nombre_funcionario }} · {{ f.rif_institucion }}</option>{% endfor %}</select></label>
       <button class="boton" type="submit">Verificar y activar</button>
     </form>
     {% elif seleccionado.estado == 'activa' %}
@@ -75,7 +75,7 @@
       <form class="formulario" method="post" action="{{ url_for('bloque2.accion_incidencias', accion='cerrar') }}">
         {{ csrf() }}{{ volver() }}<input type="hidden" name="numero_reporte" value="{{ seleccionado.numero_reporte }}">
         <h3>Cerrar incidencia</h3>
-        <label>Funcionario responsable<select name="funcionario" required><option value="">Seleccione…</option>{% for f in funcionarios %}<option value="{{ [f.rif_institucion, f.nombre_funcionario]|tojson }}">{{ f.nombre_funcionario }} · {{ f.rif_institucion }}</option>{% endfor %}</select></label>
+        <label>Funcionario responsable<select name="funcionario" required><option value="">Seleccione…</option>{% for f in funcionarios %}<option value="{{ [f.rif_institucion, f.nombre_funcionario]|tojson|forceescape }}">{{ f.nombre_funcionario }} · {{ f.rif_institucion }}</option>{% endfor %}</select></label>
         <button class="boton peligro" type="submit">Cerrar como resuelta</button>
       </form>
     </div>
