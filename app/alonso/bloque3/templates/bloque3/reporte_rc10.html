@@ -26,7 +26,8 @@
   <p>Perfil aplicado: {{ visita.nombres }} {{ visita.apellidos }} · Idioma: {{ visita.idioma_nativo }}</p>
 {% endif %}
 
-<table>
+<div class="bloque3-tabla-contenedor">
+<table class="bloque3-tabla" data-tabla-interactiva>
   <thead><tr><th>Posición</th><th>Ruta</th><th>Origen</th><th>Duración</th><th>Dificultad</th><th>Mejor hora</th><th>Calificación</th><th>Guía sugerido</th></tr></thead>
   <tbody>
   {% for ruta in rutas %}
@@ -47,8 +48,9 @@
       </td>
     </tr>
   {% else %}
-    <tr><td colspan="7">Indique los criterios o no hay rutas disponibles.</td></tr>
+    <tr><td colspan="8" class="vacio">Indique los criterios o no hay rutas disponibles.</td></tr>
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% endblock %}

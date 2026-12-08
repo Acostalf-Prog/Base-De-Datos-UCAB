@@ -862,6 +862,70 @@ a:hover {
   white-space: normal;
 }
 
+.tabla-controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  padding: .7rem;
+  border: 1px solid var(--b3-line);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--b3-paper);
+}
+
+.tabla-controles input,
+.tabla-controles select,
+.pagina-local {
+  min-height: 2.5rem;
+  padding: .45rem .7rem;
+  border: 1px solid var(--b3-line);
+  border-radius: 8px;
+  color: var(--b3-ink);
+  background: var(--b3-paper);
+  font: inherit;
+}
+
+.tabla-controles input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.paginacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .5rem;
+  padding: .7rem;
+  border: 1px solid var(--b3-line);
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  background: var(--b3-paper);
+  color: var(--b3-muted);
+}
+
+.pagina-local {
+  cursor: pointer;
+}
+
+.pagina-local:disabled {
+  cursor: default;
+  opacity: .55;
+}
+
+.orden-local {
+  cursor: pointer;
+  user-select: none;
+}
+
+.orden-local[aria-sort="ascending"]::after {
+  content: " \25B2";
+}
+
+.orden-local[aria-sort="descending"]::after {
+  content: " \25BC";
+}
+
 .bloque3-contenido .bloque3-vacio {
   margin: 1rem 0;
   padding: 1rem 1.2rem;

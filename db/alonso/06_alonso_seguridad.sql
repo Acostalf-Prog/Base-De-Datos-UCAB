@@ -31,6 +31,8 @@ GRANT SELECT ON rutas.experiencia_promocional    TO rol_visitante;
 GRANT SELECT ON rutas.incluye                    TO rol_visitante;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON rutas.visitante               TO rol_visitante;
+GRANT SELECT, INSERT, UPDATE, DELETE
+  ON rutas.visitante_accesibilidad TO rol_visitante;
 GRANT SELECT, INSERT ON rutas.reportante                              TO rol_visitante;
 
 -- Credenciales: solo lectura e inserción directa; actualización/canje vía procedimiento
@@ -131,12 +133,8 @@ EXCEPTION
 END;
 /
 
--- Los privilegios Oracle son por rol de aplicación, no por visitante.
--- El backend debe limitar estas operaciones al documento guardado en la sesión.
-
--- La aplicación limita las preferencias de accesibilidad al documento de la sesión.
-GRANT SELECT, INSERT, UPDATE, DELETE
-  ON rutas.visitante_accesibilidad TO rol_visitante;
+-- Se conserva el permiso de accesibilidad concedido arriba: el editor del perfil
+-- necesita consultar y guardar estas preferencias.
 
 REVOKE SELECT, INSERT
   ON rutas.credencial_digital FROM rol_visitante;

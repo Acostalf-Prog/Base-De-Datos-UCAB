@@ -113,7 +113,8 @@
     </p>
   </section>
 
-  <table>
+  <div class="bloque3-tabla-contenedor">
+    <table class="bloque3-tabla" data-tabla-interactiva>
     <thead>
       <tr>
         <th>Servicio</th>
@@ -136,10 +137,11 @@
           <td>{{ "%.2f"|format(s.llegada_horas) }}</td>
         </tr>
       {% else %}
-        <tr><td colspan="5">No se encontraron servicios para estos filtros.</td></tr>
+        <tr><td colspan="5" class="vacio">No se encontraron servicios para estos filtros.</td></tr>
       {% endfor %}
     </tbody>
   </table>
+  </div>
 
   <aside>
     <h3>Cómo se estima la llegada</h3>

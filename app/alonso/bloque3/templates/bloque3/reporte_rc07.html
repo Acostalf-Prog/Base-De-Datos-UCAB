@@ -46,7 +46,8 @@
 
 {% if ruta_nombre %}
   <h2>Experiencias vigentes</h2>
-  <table>
+  <div class="bloque3-tabla-contenedor">
+  <table class="bloque3-tabla" data-tabla-interactiva>
     <thead><tr><th>Título</th><th>Precio</th><th>Descuento</th><th>Cupo</th><th>Vencimiento</th><th>Código</th></tr></thead>
     <tbody>
     {% for experiencia in experiencias %}
@@ -59,9 +60,10 @@
         <td>{{ experiencia.codigo_promocional or 'Sin código' }}</td>
       </tr>
     {% else %}
-      <tr><td colspan="6">No hay experiencias vigentes para esta ruta.</td></tr>
+      <tr><td colspan="6" class="vacio">No hay experiencias vigentes para esta ruta.</td></tr>
     {% endfor %}
     </tbody>
   </table>
+  </div>
 {% endif %}
 {% endblock %}
