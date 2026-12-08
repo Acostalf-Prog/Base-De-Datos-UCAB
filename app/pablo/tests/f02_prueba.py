@@ -118,6 +118,11 @@ def main():
         s["rol"] = "invalido"
     assert c_prefijo.get("/b2/rutas").status_code == 401
     with c_prefijo.session_transaction() as s:
+        s["rol"] = "administrador"
+    assert c_prefijo.get("/b2/rutas").status_code == 403
+    assert c_prefijo.get("/b2/reporte/rc-02").status_code == 403
+    assert c_prefijo.get("/b2/rutas.csv").status_code == 403
+    with c_prefijo.session_transaction() as s:
         s["rol"] = "visitante"
     respuesta = c_prefijo.get("/b2/rutas")
     assert respuesta.status_code == 200

@@ -5,8 +5,8 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 import oracledb
-from flask import (Response, abort, flash, jsonify, redirect, render_template,
-                   request, url_for)
+from flask import (Response, abort, current_app, flash, jsonify, redirect,
+                   render_template, request, url_for)
 
 import config
 from . import bp
@@ -27,9 +27,12 @@ def b2_contexto():
             else:
                 args[clave] = valor
         return url_for(endpoint or request.endpoint, **args)
+    reglas = {r.endpoint for r in current_app.url_map.iter_rules()}
     return {"b2": {
         "rol": rol_sesion(), "etiquetas_rol": config.ETIQUETAS_ROL,
         "csrf_token": token_csrf, "url_con": url_con,
+        "url_salir": url_for("acceso.salir") if "acceso.salir" in reglas else None,
+        "url_portada": url_for("inicio") if "inicio" in reglas else None,
     }}
 
 

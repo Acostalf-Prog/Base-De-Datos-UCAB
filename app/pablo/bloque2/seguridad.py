@@ -22,6 +22,8 @@ def rol_actual():
     rol = session.get("rol")
     if not isinstance(rol, str) or rol not in config.CUENTAS:
         abort(401, description="La sesion no tiene un rol valido.")
+    if rol == "administrador":
+        abort(403, description="El Bloque 2 no está disponible para este rol.")
     return rol
 
 
