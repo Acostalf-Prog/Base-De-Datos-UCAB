@@ -426,8 +426,8 @@ def nueva():
         except ValueError as exc:
             flash(str(exc), "regla")
         except oracledb.Error as exc:
-            texto, tipo = mensaje_amigable(exc)
-            flash(texto, tipo)
+            texto, categoria = mensaje_amigable(exc)
+            flash(texto, categoria)
     return render_template(
         "bloque2/f02_nueva.html", tipo=tipo, v=request.form,
         estados=q.estados(rol), municipios=q.municipios(rol),

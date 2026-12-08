@@ -161,6 +161,24 @@ def main():
     assert not any("pkg_b2_integridad" in sql for sql, _binds in LOG
                    if isinstance(sql, str))
 
+    def sim_error_oracle(_rol, _sentencias):
+        raise rutas.oracledb.Error("ORA-01031: insufficient privileges")
+
+    db.ejecutar = sim_error_oracle
+    try:
+        r_err = c.post("/ruta/nueva", data={
+            "csrf": token, "tipo": "fija", "e": "Distrito Capital",
+            "m": "Libertador", "r": "Ruta Con Error", "duracion": "2",
+            "horario": "08:00", "dificultad": "baja", "puntos": "2101|2102",
+            "categorias": ["Casco histórico"],
+        })
+        assert r_err.status_code == 200
+        html_err = r_err.get_data(as_text=True)
+        assert "Nueva ruta fija" in html_err
+        assert 'name="tipo" value="fija"' in html_err
+    finally:
+        db.ejecutar = sim_ejecutar
+
     c, token = cliente("visitante")
     r = c.post("/ruta/nueva", data={
         "csrf": token, "tipo": "dinamica", "e": "Distrito Capital",

@@ -82,7 +82,7 @@ GRANT INSERT, UPDATE, DELETE ON rutas.cercana_a
   TO rol_institucion, rol_ente_turismo;
 
 -- ---------- 5. Ente de turismo: rutas fijas y su despliegue ----------
-GRANT INSERT ON rutas.objeto_evaluable TO rol_ente_turismo;
+GRANT SELECT, INSERT ON rutas.objeto_evaluable TO rol_ente_turismo;
 GRANT INSERT ON rutas.ruta TO rol_ente_turismo;
 GRANT UPDATE (duracion_estimada, mejor_horario_inicio, nivel_dificultad)
   ON rutas.ruta TO rol_ente_turismo;
