@@ -9,6 +9,7 @@
 <body>
 <header class="barra">
   <div class="barra-in">
+    {% if b2.url_portada %}<a href="{{ b2.url_portada }}">◀️ Bloques</a>{% endif %}
     <a class="marca" href="{{ url_for('bloque2.rutas') }}">RutasVenezuela <span>Bloque 2 · Rutas y vias</span></a>
     <nav>
       <a class="{{ 'activo' if request.endpoint == 'bloque2.rutas' }}" href="{{ url_for('bloque2.rutas') }}">Rutas · F-02</a>
@@ -18,7 +19,7 @@
       <a class="{{ 'activo' if request.endpoint == 'bloque2.reporte_rc09' }}" href="{{ url_for('bloque2.reporte_rc09') }}">Viabilidad · F-09</a>
       {% if b2.rol in ('institucion', 'ente') %}<a class="{{ 'activo' if request.endpoint == 'bloque2.incidencias' }}" href="{{ url_for('bloque2.incidencias') }}">Incidencias · F-09</a>{% endif %}
     </nav>
-    {% if b2.rol %}<span class="actor">Actor: <strong>{{ b2.etiquetas_rol.get(b2.rol, b2.rol) }}</strong></span>{% else %}<span class="actor">Sin sesión iniciada</span>{% endif %}
+    {% if b2.rol %}<span class="actor">Actor: <strong>{{ b2.etiquetas_rol.get(b2.rol, b2.rol) }}</strong></span>{% if b2.url_salir %}<form method="post" action="{{ b2.url_salir }}" style="display:inline"><input type="hidden" name="csrf" value="{{ b2.csrf_token() }}"><button type="submit">Cerrar sesión</button></form>{% endif %}{% else %}<span class="actor">Sin sesión iniciada</span>{% endif %}
   </div>
 </header>
 <main class="contenedor">
