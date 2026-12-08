@@ -258,36 +258,6 @@ SELECT NVL(MAX(numero_tramo),0)+1 AS siguiente
     return siguiente
 
 
-def actualizar_tramo(rol, estado, municipio, via, actual, destino):
-    filas = db.consultar(rol, """
-SELECT numero_tramo
-  FROM tramo_de_via
- WHERE nombre_estado=:e AND nombre_municipio=:m AND nombre_via=:v
- ORDER BY numero_tramo
-""", {"e": estado, "m": municipio, "v": via})
-    numeros = [int(fila["numero_tramo"]) for fila in filas]
-    if actual not in numeros:
-        raise ValueError("El tramo ya no existe.")
-    if destino > len(numeros):
-        raise ValueError("La nueva posición debe estar entre 1 y el total de tramos.")
-    reordenados = list(numeros)
-    reordenados.remove(actual)
-    reordenados.insert(destino - 1, actual)
-    binds = {"e": estado, "m": municipio, "v": via}
-    casos = []
-    for i, (anterior, nuevo) in enumerate(zip(numeros, reordenados)):
-        casos.append(f"WHEN :a{i} THEN :n{i}")
-        binds[f"a{i}"] = anterior
-        binds[f"n{i}"] = nuevo
-    sql = (
-        "UPDATE tramo_de_via SET numero_tramo=CASE numero_tramo "
-        + " ".join(casos)
-        + " ELSE numero_tramo END WHERE nombre_estado=:e "
-          "AND nombre_municipio=:m AND nombre_via=:v"
-    )
-    db.ejecutar(rol, [(sql, binds)])
-
-
 def eliminar_tramo(rol, estado, municipio, via, numero):
     db.ejecutar(rol, [(
         "BEGIN pkg_b2_infraestructura.eliminar_tramo(:e,:m,:v,:n); END;",

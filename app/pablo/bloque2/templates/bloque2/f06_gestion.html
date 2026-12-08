@@ -1,0 +1,188 @@
+{% extends "bloque2/base.html" %}
+{% block titulo %}F-06 · Gestión de infraestructura{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ b2.csrf_token() }}">{% endmacro %}
+{% macro volver() %}
+  <input type="hidden" name="volver_tipo" value="{{ tipo_seleccionado }}">
+  {% if tipo_seleccionado == 'via' %}<input type="hidden" name="volver_clave" value="{{ seleccionado.clave }}">{% endif %}
+  {% if tipo_seleccionado == 'parada' %}<input type="hidden" name="volver_codigo" value="{{ seleccionado.codigo_oficial }}">{% endif %}
+{% endmacro %}
+{% macro selector_vias(nombre, seleccionadas=[]) %}
+  <fieldset><legend>Vías conectadas</legend>
+    {% for v in vias %}
+    <label class="radio"><input type="checkbox" name="{{ nombre }}" value="{{ v.clave }}" {{ 'checked' if v.clave in seleccionadas }}>
+      {{ v.nombre_via }} · {{ v.nombre_municipio }}, {{ v.nombre_estado }}</label>
+    {% else %}<span class="menor">No hay vías registradas.</span>{% endfor %}
+  </fieldset>
+{% endmacro %}
+{% block contenido %}
+<div class="mock-screen">
+  <div class="cabecera">
+    <div>
+      <p class="etiqueta">FUNCIONALIDAD F-06 · CRUD-06</p>
+      <h1>Gestión de infraestructura</h1>
+      <p class="sub">Seleccione una vía o parada para consultar y editar únicamente ese registro.</p>
+    </div>
+    <div class="acciones noimprimir">
+      <a class="boton secundario" href="{{ url_for('bloque2.reporte_rc06') }}">Reporte RC-06</a>
+    </div>
+  </div>
+
+  <section class="panel" id="vias-registradas">
+    <h2>Vías registradas ({{ vias|length }})</h2>
+    <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva>
+      <thead><tr><th>Vía</th><th>Tipo</th><th>Terreno</th><th>Estado</th><th>Tramos</th><th data-no-sort>Acción</th></tr></thead>
+      <tbody>
+      {% for v in vias %}
+      <tr class="{{ 'fila-activa' if tipo_seleccionado == 'via' and seleccionado.clave == v.clave }}">
+        <td>{{ v.nombre_via }}<br><span class="menor">{{ v.nombre_municipio }}, {{ v.nombre_estado }}</span></td>
+        <td>{{ v.tipo|capitalize }}</td><td>{{ v.condicion_terreno }}</td><td>{{ v.estado|capitalize }}</td>
+        <td class="num">{{ cantidad_tramos.get(v.clave, 0) }}</td>
+        <td><a class="mini" href="{{ url_for('bloque2.transbordos', tipo='via', clave=v.clave) }}">Seleccionar / editar</a></td>
+      </tr>
+      {% else %}<tr><td colspan="6" class="vacio">No hay vías registradas.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="panel" id="paradas-registradas">
+    <h2>Paradas registradas ({{ paradas|length }})</h2>
+    <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva>
+      <thead><tr><th>Código</th><th>Parada</th><th>Modalidad</th><th>Disponibilidad</th><th>Vías conectadas</th><th data-no-sort>Acción</th></tr></thead>
+      <tbody>
+      {% for p in paradas %}
+      <tr class="{{ 'fila-activa' if tipo_seleccionado == 'parada' and seleccionado.codigo_oficial == p.codigo_oficial }}">
+        <td>{{ p.codigo_oficial }}</td><td>{{ p.nombre_parada }}</td><td>{{ p.modalidad|capitalize }}</td>
+        <td>{{ p.estado_disponibilidad|capitalize }}</td>
+        <td>{% for clave in p.vias %}{% for v in vias if v.clave == clave %}{{ v.nombre_via }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}—{% endfor %}</td>
+        <td><a class="mini" href="{{ url_for('bloque2.transbordos', tipo='parada', codigo=p.codigo_oficial) }}">Seleccionar / editar</a></td>
+      </tr>
+      {% else %}<tr><td colspan="6" class="vacio">No hay paradas registradas.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  {% if seleccionado %}
+  <section class="panel gestion" id="registro-seleccionado">
+    <p class="etiqueta">REGISTRO SELECCIONADO</p>
+    {% if tipo_seleccionado == 'via' %}
+    <h2>{{ seleccionado.nombre_via }}</h2>
+    <form class="formulario formulario-inline" method="post" action="{{ url_for('bloque2.accion_transbordos', accion='via-editar') }}">
+      {{ csrf() }}{{ volver() }}
+      <input type="hidden" name="estado" value="{{ seleccionado.nombre_estado }}">
+      <input type="hidden" name="municipio" value="{{ seleccionado.nombre_municipio }}">
+      <input type="hidden" name="nombre_via" value="{{ seleccionado.nombre_via }}">
+      <label>Tipo<select name="tipo">{% for x in tipos_via %}<option value="{{ x }}" {{ 'selected' if x == seleccionado.tipo }}>{{ x|capitalize }}</option>{% endfor %}</select></label>
+      <label>Condición del terreno<input name="condicion_terreno" maxlength="100" value="{{ seleccionado.condicion_terreno }}" required></label>
+      <label>Estado<select name="estado_via">{% for x in estados_via %}<option value="{{ x }}" {{ 'selected' if x == seleccionado.estado }}>{{ x|capitalize }}</option>{% endfor %}</select></label>
+      <fieldset><legend>Modos de recorrido</legend>{% for x in modos_via %}<label class="radio"><input type="checkbox" name="modos" value="{{ x }}" {{ 'checked' if x in seleccionado.modos }}>{{ x|capitalize }}</label>{% endfor %}</fieldset>
+      <button class="boton" type="submit">Guardar cambios de la vía</button>
+    </form>
+    <form method="post" action="{{ url_for('bloque2.accion_transbordos', accion='via-eliminar') }}" onsubmit="return confirm('¿Eliminar la vía y sus tramos? Primero debe desvincularla de rutas y paradas.')">
+      {{ csrf() }}{{ volver() }}
+      <input type="hidden" name="estado" value="{{ seleccionado.nombre_estado }}">
+      <input type="hidden" name="municipio" value="{{ seleccionado.nombre_municipio }}">
+      <input type="hidden" name="nombre_via" value="{{ seleccionado.nombre_via }}">
+      <button class="boton peligro" type="submit">Eliminar vía</button>
+    </form>
+    {% else %}
+    <h2>{{ seleccionado.nombre_parada }} · {{ seleccionado.codigo_oficial }}</h2>
+    <form class="formulario formulario-inline" method="post" action="{{ url_for('bloque2.accion_transbordos', accion='parada-editar') }}">
+      {{ csrf() }}{{ volver() }}<input type="hidden" name="codigo_oficial" value="{{ seleccionado.codigo_oficial }}">
+      <label>Nombre<input name="nombre_parada" maxlength="150" value="{{ seleccionado.nombre_parada }}" required></label>
+      <label>Modalidad<select name="modalidad">{% for x in modalidades %}<option value="{{ x }}" {{ 'selected' if x == seleccionado.modalidad }}>{{ x|capitalize }}</option>{% endfor %}</select></label>
+      <label>Accesibilidad<input name="nivel_accesibilidad" maxlength="80" value="{{ seleccionado.nivel_accesibilidad }}" required></label>
+      <label>Disponibilidad<select name="estado_disponibilidad">{% for x in disponibilidades %}<option value="{{ x }}" {{ 'selected' if x == seleccionado.estado_disponibilidad }}>{{ x|capitalize }}</option>{% endfor %}</select></label>
+      <label>Tarifa básica<input name="tarifa_basica" type="number" min="0" step="0.01" value="{{ seleccionado.tarifa_basica }}" required></label>
+      <label>Frecuencia de paso (min)<input name="frecuencia_paso" type="number" min="0.01" step="0.01" value="{{ seleccionado.frecuencia_paso }}" required></label>
+      <label>Aforo máximo<input name="aforo_maximo" type="number" min="1" step="1" value="{{ seleccionado.aforo_maximo }}" required></label>
+      <label>Latitud<input name="latitud" type="number" min="-90" max="90" step="0.000001" value="{{ seleccionado.latitud }}" required></label>
+      <label>Longitud<input name="longitud" type="number" min="-180" max="180" step="0.000001" value="{{ seleccionado.longitud }}" required></label>
+      <label>Elevación<input name="elevacion" type="number" step="0.01" value="{{ seleccionado.elevacion }}" required></label>
+      <label>Apertura<input name="hora_apertura" type="time" value="{{ seleccionado.hora_apertura_funcionamiento }}" required></label>
+      <label>Cierre<input name="hora_cierre" type="time" value="{{ seleccionado.hora_cierre_funcionamiento }}" required></label>
+      {{ selector_vias('vias', seleccionado.vias) }}
+      <button class="boton" type="submit">Guardar cambios de la parada</button>
+    </form>
+    <form method="post" action="{{ url_for('bloque2.accion_transbordos', accion='parada-eliminar') }}" onsubmit="return confirm('¿Eliminar esta parada?')">
+      {{ csrf() }}{{ volver() }}<input type="hidden" name="codigo_oficial" value="{{ seleccionado.codigo_oficial }}">
+      <button class="boton peligro" type="submit">Eliminar parada</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="panel" id="crear-via">
+    <h2>Nueva vía</h2>
+    <form class="formulario formulario-inline" method="post" action="{{ url_for('bloque2.accion_transbordos', accion='via-crear') }}">
+      {{ csrf() }}{{ volver() }}
+      <label>Estado y municipio<select name="territorio" required><option value="">Seleccione…</option>
+        {% for t in territorios %}<option value="{{ [t.nombre_estado, t.nombre_municipio]|tojson }}">{{ t.nombre_municipio }}, {{ t.nombre_estado }}</option>{% endfor %}
+      </select></label>
+      <label>Nombre de la vía<input name="nombre_via" maxlength="150" required></label>
+      <label>Tipo<select name="tipo">{% for x in tipos_via %}<option value="{{ x }}">{{ x|capitalize }}</option>{% endfor %}</select></label>
+      <label>Condición del terreno<input name="condicion_terreno" maxlength="100" required></label>
+      <label>Estado<select name="estado_via">{% for x in estados_via %}<option value="{{ x }}">{{ x|capitalize }}</option>{% endfor %}</select></label>
+      <fieldset><legend>Modos de recorrido</legend>{% for x in modos_via %}<label class="radio"><input type="checkbox" name="modos" value="{{ x }}">{{ x|capitalize }}</label>{% endfor %}</fieldset>
+      <label>Desplegar en ruta (opcional)<select name="asociar_ruta"><option value="">Sin asociar</option>{% for r in rutas %}<option value="{{ r.clave }}">{{ r.nombre_ruta }} · {{ r.nombre_municipio }}</option>{% endfor %}</select></label>
+      <button class="boton" type="submit">Crear vía</button>
+    </form>
+  </section>
+
+  <section class="panel" id="crear-parada">
+    <h2>Nueva parada</h2>
+    <form class="formulario formulario-inline" method="post" action="{{ url_for('bloque2.accion_transbordos', accion='parada-crear') }}">
+      {{ csrf() }}{{ volver() }}
+      <label>Código oficial<input name="codigo_oficial" maxlength="30" required></label>
+      <label>Nombre<input name="nombre_parada" maxlength="150" required></label>
+      <label>Modalidad<select name="modalidad">{% for x in modalidades %}<option value="{{ x }}">{{ x|capitalize }}</option>{% endfor %}</select></label>
+      <label>Accesibilidad<input name="nivel_accesibilidad" maxlength="80" required></label>
+      <label>Disponibilidad<select name="estado_disponibilidad">{% for x in disponibilidades %}<option value="{{ x }}">{{ x|capitalize }}</option>{% endfor %}</select></label>
+      <label>Tarifa básica<input name="tarifa_basica" type="number" min="0" step="0.01" required></label>
+      <label>Frecuencia de paso (min)<input name="frecuencia_paso" type="number" min="0.01" step="0.01" required></label>
+      <label>Aforo máximo<input name="aforo_maximo" type="number" min="1" step="1" required></label>
+      <label>Latitud<input name="latitud" type="number" min="-90" max="90" step="0.000001" required></label>
+      <label>Longitud<input name="longitud" type="number" min="-180" max="180" step="0.000001" required></label>
+      <label>Elevación<input name="elevacion" type="number" step="0.01" required></label>
+      <label>Apertura<input name="hora_apertura" type="time" required></label>
+      <label>Cierre<input name="hora_cierre" type="time" required></label>
+      <label>Vía<select name="via" required><option value="">Seleccione…</option>{% for v in vias %}<option value="{{ v.clave }}">{{ v.nombre_via }} · {{ v.nombre_municipio }}</option>{% endfor %}</select></label>
+      <button class="boton" type="submit">Crear parada</button>
+    </form>
+  </section>
+
+  <section class="panel" id="tramos">
+    <h2>Tramos de vía</h2>
+    <form class="formulario formulario-inline" method="post" action="{{ url_for('bloque2.accion_transbordos', accion='tramo-crear') }}">
+      {{ csrf() }}{{ volver() }}
+      <label>Vía<select name="via_clave" required><option value="">Seleccione…</option>{% for v in vias %}<option value="{{ v.clave }}" {{ 'selected' if tipo_seleccionado == 'via' and v.clave == seleccionado.clave }}>{{ v.nombre_via }} · {{ v.nombre_municipio }}</option>{% endfor %}</select></label>
+      <button class="boton" type="submit">Agregar siguiente tramo</button>
+    </form>
+    <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva>
+      <thead><tr><th>Vía</th><th>Número</th><th data-no-sort>Acción</th></tr></thead>
+      <tbody>{% for t in tramos_seleccionados %}
+      <tr><td>{{ t.nombre_via }} · {{ t.nombre_municipio }}</td><td class="num">{{ t.numero_tramo }}</td>
+        <td><form method="post" action="{{ url_for('bloque2.accion_transbordos', accion='tramo-eliminar') }}" onsubmit="return confirm('¿Eliminar este tramo y renumerar los siguientes?')">
+          {{ csrf() }}{{ volver() }}<input type="hidden" name="estado" value="{{ t.nombre_estado }}"><input type="hidden" name="municipio" value="{{ t.nombre_municipio }}"><input type="hidden" name="nombre_via" value="{{ t.nombre_via }}"><input type="hidden" name="numero_tramo" value="{{ t.numero_tramo }}"><button class="mini peligro" type="submit">Eliminar</button>
+        </form></td>
+      </tr>{% else %}<tr><td colspan="3" class="vacio">{{ 'Seleccione una vía para ver sus tramos.' if tipo_seleccionado != 'via' else 'La vía seleccionada no tiene tramos registrados.' }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+
+  <section class="panel" id="asociaciones">
+    <h2>Asociación de vías y rutas</h2>
+    <form class="formulario formulario-inline" method="post" action="{{ url_for('bloque2.accion_transbordos', accion='via-ruta-agregar') }}">
+      {{ csrf() }}{{ volver() }}
+      <label>Ruta<select name="ruta_clave" required><option value="">Seleccione…</option>{% for r in rutas %}<option value="{{ r.clave }}">{{ r.nombre_ruta }} · {{ r.nombre_municipio }}</option>{% endfor %}</select></label>
+      <label>Vía<select name="via_clave" required><option value="">Seleccione…</option>{% for v in vias %}<option value="{{ v.clave }}">{{ v.nombre_via }} · {{ v.nombre_municipio }}</option>{% endfor %}</select></label>
+      <button class="boton" type="submit">Asociar vía</button>
+    </form>
+    <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva>
+      <thead><tr><th>Ruta</th><th>Vía</th><th data-no-sort>Acción</th></tr></thead>
+      <tbody>{% for d in despliegues %}
+      <tr><td>{{ d.ruta_nombre_ruta }} · {{ d.ruta_nombre_municipio }}</td><td>{{ d.via_nombre_via }} · {{ d.via_nombre_municipio }}</td>
+        <td><form method="post" action="{{ url_for('bloque2.accion_transbordos', accion='via-ruta-quitar') }}">{{ csrf() }}{{ volver() }}<input type="hidden" name="ruta_clave" value="{{ d.ruta_clave }}"><input type="hidden" name="via_clave" value="{{ d.via_clave }}"><button class="mini peligro" type="submit">Desvincular</button></form></td>
+      </tr>{% else %}<tr><td colspan="3" class="vacio">Sin vías asociadas a rutas.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+{% endblock %}

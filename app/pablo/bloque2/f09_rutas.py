@@ -34,40 +34,71 @@ def _clave_seleccionada():
     return partes if all(partes) else None
 
 
-def _renderizar(gestion):
-    rol = rol_actual()
-    rutas = consultas.listar_rutas(rol)
+def _seleccion_ruta():
     try:
-        seleccion = _clave_seleccionada()
+        return _clave_seleccionada()
     except ValueError as exc:
         abort(400, description=str(exc))
 
+
+def _renderizar_reporte():
+    rol = rol_actual()
+    rutas = consultas.listar_rutas(rol)
+    seleccion = _seleccion_ruta()
     reporte = consultas.reporte(rol, seleccion) if seleccion else None
     if seleccion and reporte is None:
         abort(404)
-    elementos = consultas.elementos_ruta(rol, seleccion) if seleccion else []
-    datos_gestion = {
-        "incidencias_gestion": consultas.listar_incidencias(rol),
-        "funcionarios": consultas.funcionarios(rol),
-    } if gestion else {}
     return render_template(
-        "bloque2/f09_incidencias.html",
-        rutas=rutas, seleccion=reporte, elementos=elementos,
-        puede_gestionar=gestion,
-        severidades=consultas.SEVERIDADES,
-        vuelta=reporte["ruta"]["clave"] if reporte else "",
-        **datos_gestion)
+        "bloque2/f09_incidencias.html", rutas=rutas, seleccion=reporte)
+
+
+def _renderizar_nueva_incidencia():
+    rol = rol_actual()
+    rutas = consultas.listar_rutas(rol)
+    seleccion = _seleccion_ruta()
+    if seleccion and not any(
+            (ruta["nombre_estado"], ruta["nombre_municipio"], ruta["nombre_ruta"])
+            == seleccion for ruta in rutas):
+        abort(404)
+    elementos = consultas.elementos_ruta(rol, seleccion) if seleccion else []
+    return render_template(
+        "bloque2/f09_nueva_incidencia.html", rutas=rutas,
+        seleccion=consultas.serializar_clave(seleccion) if seleccion else "",
+        clave_seleccionada=seleccion, elementos=elementos,
+        severidades=consultas.SEVERIDADES)
 
 
 @bp.route("/reporte/rc-09")
 def reporte_rc09():
-    return _renderizar(False)
+    return _renderizar_reporte()
 
 
 @bp.route("/incidencias")
 @requiere_rol(*ROLES_GESTION)
 def incidencias():
-    return _renderizar(True)
+    rol = rol_actual()
+    incidencias = consultas.listar_incidencias(rol)
+    numero = request.args.get("numero_reporte", "").strip()
+    seleccionado = None
+    if numero:
+        if not numero.isdigit() or int(numero) < 1:
+            abort(400, description="Seleccione una incidencia válida.")
+        seleccionado = next(
+            (fila for fila in incidencias
+             if int(fila["numero_reporte"]) == int(numero)), None)
+        if seleccionado is None:
+            abort(404)
+    return render_template(
+        "bloque2/f09_gestion.html", incidencias=incidencias,
+        seleccionado=seleccionado,
+        funcionarios=consultas.funcionarios(rol),
+        severidades=consultas.SEVERIDADES)
+
+
+@bp.route("/incidencias/nueva")
+@requiere_rol(*ROLES_REPORTAN)
+def nueva_incidencia():
+    return _renderizar_nueva_incidencia()
 
 
 def _texto(form, campo, maximo):
@@ -124,16 +155,9 @@ def _ruta_formulario():
 
 
 def _redireccion_volver():
-    rol = rol_actual()
-    endpoint = "bloque2.incidencias" if rol in ROLES_GESTION else "bloque2.reporte_rc09"
-    argumentos = {}
-    valor = (request.form.get("volver_ruta") or "").strip()
-    if valor:
-        try:
-            argumentos["ruta"] = consultas.serializar_clave(_leer_clave(valor))
-        except ValueError:
-            pass
-    return redirect(url_for(endpoint, **argumentos))
+    valor = (request.form.get("volver_numero_reporte") or "").strip()
+    argumentos = {"numero_reporte": valor} if valor.isdigit() else {}
+    return redirect(url_for("bloque2.incidencias", **argumentos))
 
 
 @bp.route("/incidencias/accion/reportar", methods=["POST"])
@@ -181,7 +205,7 @@ def reportar_incidencia():
         texto, tipo = mensaje_amigable(exc)
         flash(texto, tipo)
     argumentos = {"ruta": consultas.serializar_clave(clave)} if clave else {}
-    return redirect(url_for("bloque2.reporte_rc09", **argumentos))
+    return redirect(url_for("bloque2.nueva_incidencia", **argumentos))
 
 
 @bp.route("/incidencias/accion/<accion>", methods=["POST"])

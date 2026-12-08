@@ -7,10 +7,11 @@ Autoría: Pablo Morillo · RutasVenezuela · Sistemas de Bases de Datos (INFO-02
 - `/ruta`: ficha integral de una ruta con composición, vías, categorías, guías e historial.
 - `/ruta/nueva`: creación de rutas fijas por el ente y rutas dinámicas por el visitante.
 - `/ruta/accion/<nombre>`: edición, gestión de puntos, categorías, adscripción de guías y registro de recorridos según el rol.
-- `/reporte/rc-06`: paradas conectadas a las vías de una ruta, disponibilidad, incidencias activas y elegibilidad como transbordo.
-- `/transbordos`: CRUD-06 de vías, tramos y paradas para institución o ente público, incluidas asociaciones de vías-rutas y vías-paradas.
-- `/reporte/rc-09`: viabilidad y alertas de una ruta (elementos con restricción, incidencias y alertas por fecha vencida) más reporte preliminar para visitante o guía.
-- `/incidencias`: gestión institucional CRUD-09 (verificar, actualizar severidad de incidencias activas, prorrogar y cerrar incidencias; la verificación, las prórrogas y el cierre usan `pkg_b2_gestion_incidencias`).
+- `/reporte/rc-06`: reporte independiente de paradas conectadas a las vías de una ruta, disponibilidad, incidencias activas y elegibilidad como transbordo.
+- `/transbordos`: gestión CRUD-06 de vías, tramos y paradas para institución o ente público; se selecciona una vía o parada para editarla y se administran los tramos de la vía seleccionada. Los tramos se agregan y eliminan, sin reordenamiento manual.
+- `/reporte/rc-09`: reporte independiente de viabilidad y alertas de una ruta (elementos con restricción, incidencias y alertas por fecha vencida).
+- `/incidencias/nueva`: registro preliminar de incidencias por visitante o guía, con selección de ruta y elemento afectado.
+- `/incidencias`: gestión institucional CRUD-09; se selecciona una incidencia para verificar, actualizar severidad, prorrogar o cerrar.
 
 El esquema no contiene un atributo de tiempo de permanencia para los puntos de ruta. F-02 lo muestra como no registrado; no se calcula ni se inventa el valor.
 El estado de transbordo se deriva de la disponibilidad activa de la parada y de que la vía esté habilitada. La edición y eliminación de infraestructura usan los paquetes y restricciones del Bloque 2.

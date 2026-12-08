@@ -159,11 +159,24 @@ def main():
     assert c.get("/incidencias").status_code == 302
     c, _ = cliente("guia")
     assert c.get("/reporte/rc-09?ruta=" + CLAVE_RUTA).status_code == 200
+    respuesta = c.get("/reporte/rc-09?ruta=" + CLAVE_RUTA)
+    texto = respuesta.get_data(as_text=True)
+    assert "Viabilidad y alertas de ruta" in texto
+    assert "Registrar como preliminar" not in texto
+    respuesta = c.get("/incidencias/nueva?ruta=" + CLAVE_RUTA)
+    assert respuesta.status_code == 200
+    assert "Registrar como preliminar" in respuesta.get_data(as_text=True)
     c, _ = cliente("institucion")
     respuesta = c.get("/incidencias")
     assert respuesta.status_code == 200
-    assert "actualizar severidad, prorrogar o cerrar" in respuesta.get_data(as_text=True)
+    texto = respuesta.get_data(as_text=True)
+    assert "Gestión de incidencias" in texto
+    assert "Seleccionar" in texto
+    assert "Verificar y activar" not in texto
+    respuesta = c.get("/incidencias?numero_reporte=4001")
+    assert respuesta.status_code == 200
     assert "Actualizar severidad" in respuesta.get_data(as_text=True)
+    assert "Registrar prórroga" in respuesta.get_data(as_text=True)
 
     c, token = cliente("visitante")
     deteccion = datetime.now().replace(second=0, microsecond=0)
@@ -177,6 +190,7 @@ def main():
     })
     assert respuesta.status_code == 302
     assert not any("INSERT INTO incidencia" in sql for sql, _ in LOG)
+    assert "/incidencias/nueva" in respuesta.location
 
     c, token = cliente("visitante")
     deteccion = datetime.now().replace(second=0, microsecond=0)
@@ -192,6 +206,7 @@ def main():
     insert = next(sql for sql, _ in LOG if "INSERT INTO incidencia" in sql)
     assert "'preliminar'" in insert
     assert not any("DELETE FROM incidencia" in sql for sql, _ in LOG)
+    assert "/incidencias/nueva" in respuesta.location
 
     ESTADO_INCIDENCIA = "preliminar"
     c, token = cliente("institucion")
