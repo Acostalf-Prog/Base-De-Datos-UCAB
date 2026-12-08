@@ -121,9 +121,27 @@ def main():
     c, token = cliente("institucion")
     respuesta = c.get("/transbordos?ruta=" + CLAVE_RUTA)
     assert respuesta.status_code == 200
-    assert "Nueva parada" in respuesta.get_data(as_text=True)
-    assert "Editar paradas y disponibilidad" in respuesta.get_data(as_text=True)
-    assert "Editar datos y disponibilidad" in respuesta.get_data(as_text=True)
+    texto = respuesta.get_data(as_text=True)
+    assert "Nueva parada" in texto
+    assert "Reporte RC-06" in texto
+    assert "Localización de puntos de transbordo" not in texto
+    assert "Reordenar" not in texto and "Mover" not in texto
+    assert "Seleccionar / editar" in texto
+
+    respuesta = c.get("/transbordos?tipo=via&clave=" + CLAVE_VIA)
+    assert respuesta.status_code == 200
+    texto = respuesta.get_data(as_text=True)
+    assert "Guardar cambios de la vía" in texto
+    assert "Avenida Universidad" in texto
+    respuesta = c.get("/transbordos?tipo=parada&codigo=P-DC-001")
+    assert respuesta.status_code == 200
+    assert "Guardar cambios de la parada" in respuesta.get_data(as_text=True)
+
+    respuesta = c.get("/reporte/rc-06?ruta=" + CLAVE_RUTA)
+    assert respuesta.status_code == 200
+    texto = respuesta.get_data(as_text=True)
+    assert "Localización de puntos de transbordo" in texto
+    assert "Crear vía" not in texto
 
     c, token = cliente("institucion")
     respuesta = c.post("/transbordos/accion/via-crear", data={
@@ -142,10 +160,9 @@ def main():
         "municipio": VIA["nombre_municipio"], "nombre_via": VIA["nombre_via"],
         "numero_actual": "2", "nuevo_numero": "1",
     })
-    assert respuesta.status_code == 302
-    sql = next(sql for sql, _ in LOG if "UPDATE tramo_de_via SET numero_tramo=CASE" in sql)
-    assert "WHEN :a0 THEN :n0" in sql
-    assert any("WHEN :a1 THEN :n1" in sql for sql, _ in LOG if isinstance(sql, str))
+    assert respuesta.status_code == 404
+    assert not any("UPDATE tramo_de_via SET numero_tramo=CASE" in sql
+                   for sql, _ in LOG if isinstance(sql, str))
 
     c, token = cliente("institucion")
     respuesta = c.post("/transbordos/accion/tramo-crear", data={

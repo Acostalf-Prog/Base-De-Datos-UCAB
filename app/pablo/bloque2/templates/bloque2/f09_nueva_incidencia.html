@@ -1,0 +1,56 @@
+{% extends "bloque2/base.html" %}
+{% block titulo %}F-09 · Reportar incidencia{% endblock %}
+{% block contenido %}
+<div class="mock-screen">
+  <div class="cabecera">
+    <div>
+      <p class="etiqueta">FUNCIONALIDAD F-09 · CRUD-09</p>
+      <h1>Reportar una incidencia</h1>
+      <p class="sub">El reporte se registra como preliminar hasta que lo verifique un funcionario público.</p>
+    </div>
+    <div class="acciones noimprimir"><a class="boton secundario" href="{{ url_for('bloque2.reporte_rc09') }}">Reporte RC-09</a></div>
+  </div>
+
+  <form class="filtros noimprimir" method="get" action="{{ url_for('bloque2.nueva_incidencia') }}">
+    <div class="campo ancho"><label for="f09-ruta">Ruta relacionada</label>
+      <select id="f09-ruta" name="ruta" required>
+        <option value="">Seleccione una ruta…</option>
+        {% for ruta in rutas %}
+        <option value="{{ ruta.clave }}" {{ 'selected' if clave_seleccionada and (ruta.nombre_estado, ruta.nombre_municipio, ruta.nombre_ruta) == clave_seleccionada }}>
+          {{ ruta.nombre_ruta }} · {{ ruta.nombre_municipio }}, {{ ruta.nombre_estado }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="campo botones"><button class="boton" type="submit">Seleccionar ruta</button></div>
+  </form>
+
+  {% if clave_seleccionada %}
+  <section class="panel">
+    <h2>Datos del reporte preliminar</h2>
+    <form class="formulario formulario-inline" method="post" action="{{ url_for('bloque2.reportar_incidencia') }}">
+      <input type="hidden" name="csrf" value="{{ b2.csrf_token() }}">
+      <input type="hidden" name="ruta" value="{{ seleccion }}">
+      <label>Elemento afectado<select name="id_elemento_afectable" required>
+        <option value="">Seleccione…</option>
+        {% for elemento in elementos %}<option value="{{ elemento.id_elemento_afectable }}">{{ elemento.tipo_elemento|capitalize }} · {{ elemento.elemento }}</option>{% endfor %}
+      </select></label>
+      <label>Severidad reportada<select name="severidad" required>{% for severidad in severidades %}<option value="{{ severidad }}">{{ severidad|capitalize }}</option>{% endfor %}</select></label>
+      {% if b2.rol == 'visitante' %}
+      <label>Tipo de documento<select name="tipo_documento" required><option value="cédula">Cédula</option><option value="pasaporte">Pasaporte</option></select></label>
+      <label>Número de documento<input name="numero_documento" maxlength="20" required></label>
+      {% else %}
+      <label>Código de licencia<input name="codigo_licencia" maxlength="30" required></label>
+      <label>RTN<input name="rtn" maxlength="30" required></label>
+      {% endif %}
+      <label>Fecha y hora de detección<input type="datetime-local" name="fecha_hora_deteccion" required></label>
+      <label>Fecha estimada de resolución<input type="date" name="fecha_estimada_resolucion" required></label>
+      <label class="ancho">Descripción<textarea name="narrativa" maxlength="4000" rows="4" required></textarea></label>
+      <button class="boton" type="submit">Registrar como preliminar</button>
+    </form>
+  </section>
+  {% else %}
+  <section class="panel"><p class="vacio">Seleccione la ruta afectada para cargar sus elementos.</p></section>
+  {% endif %}
+</div>
+{% endblock %}

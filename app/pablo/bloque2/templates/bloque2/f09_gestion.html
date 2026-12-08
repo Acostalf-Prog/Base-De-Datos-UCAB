@@ -1,0 +1,90 @@
+{% extends "bloque2/base.html" %}
+{% block titulo %}F-09 · Gestión de incidencias{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ b2.csrf_token() }}">{% endmacro %}
+{% macro volver() %}{% if seleccionado %}<input type="hidden" name="volver_numero_reporte" value="{{ seleccionado.numero_reporte }}">{% endif %}{% endmacro %}
+{% block contenido %}
+<div class="mock-screen">
+  <div class="cabecera">
+    <div>
+      <p class="etiqueta">FUNCIONALIDAD F-09 · CRUD-09</p>
+      <h1>Gestión de incidencias</h1>
+      <p class="sub">Seleccione un reporte para revisar y ejecutar las acciones disponibles según su estado.</p>
+    </div>
+    <div class="acciones noimprimir">
+      <a class="boton secundario" href="{{ url_for('bloque2.reporte_rc09') }}">Reporte RC-09</a>
+    </div>
+  </div>
+
+  <section class="panel">
+    <h2>Incidencias registradas ({{ incidencias|length }})</h2>
+    <p class="menor">Los reportes preliminares requieren verificación. Las incidencias se cierran, no se eliminan.</p>
+    <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva>
+      <thead><tr><th>N.º</th><th>Elemento</th><th>Estado</th><th>Severidad</th><th>Detección</th><th>Fecha efectiva</th><th>Alerta</th><th data-no-sort>Acción</th></tr></thead>
+      <tbody>{% for fila in incidencias %}
+      <tr class="{{ 'fila-activa' if seleccionado and seleccionado.numero_reporte == fila.numero_reporte }}">
+        <td>{{ fila.numero_reporte }}</td><td>{{ fila.elemento }} · {{ fila.tipo_elemento|capitalize }}</td>
+        <td>{{ fila.estado|capitalize }}</td><td>{{ fila.severidad|capitalize }}</td>
+        <td>{{ fila.fecha_hora_deteccion|b2_fecha_hora }}</td>
+        <td>{{ fila.fecha_estimada_efectiva.strftime('%d/%m/%Y') if fila.fecha_estimada_efectiva else '—' }}</td>
+        <td>{% if fila.alerta_vencida %}<span class="insignia peligro">Vencida</span>{% else %}—{% endif %}</td>
+        <td><a class="mini" href="{{ url_for('bloque2.incidencias', numero_reporte=fila.numero_reporte) }}">Seleccionar</a></td>
+      </tr>
+      {% else %}<tr><td colspan="8" class="vacio">No hay incidencias registradas.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+
+  {% if seleccionado %}
+  <section class="panel gestion" id="incidencia-seleccionada">
+    <p class="etiqueta">REPORTE SELECCIONADO · N.º {{ seleccionado.numero_reporte }}</p>
+    <h2>{{ seleccionado.elemento }} · {{ seleccionado.tipo_elemento|capitalize }}</h2>
+    <dl class="datos">
+      <dt>Estado</dt><dd>{{ seleccionado.estado|capitalize }}</dd>
+      <dt>Severidad</dt><dd>{{ seleccionado.severidad|capitalize }}</dd>
+      <dt>Detección</dt><dd>{{ seleccionado.fecha_hora_deteccion|b2_fecha_hora }}</dd>
+      <dt>Fecha estimada vigente</dt><dd>{{ seleccionado.fecha_estimada_efectiva.strftime('%d/%m/%Y') if seleccionado.fecha_estimada_efectiva else '—' }}</dd>
+      <dt>Descripción</dt><dd>{{ seleccionado.narrativa }}</dd>
+      <dt>Verificador</dt><dd>{{ seleccionado.verificador_nombre_funcionario or '—' }}{% if seleccionado.verificador_rif_institucion %} · {{ seleccionado.verificador_rif_institucion }}{% endif %}</dd>
+      {% if seleccionado.estado == 'resuelta' %}
+      <dt>Responsable del cierre</dt><dd>{{ seleccionado.cerrador_nombre_funcionario or '—' }}{% if seleccionado.cerrador_rif_institucion %} · {{ seleccionado.cerrador_rif_institucion }}{% endif %}</dd>
+      {% endif %}
+    </dl>
+
+    {% if seleccionado.estado == 'preliminar' %}
+    <form class="formulario formulario-inline" method="post" action="{{ url_for('bloque2.accion_incidencias', accion='verificar') }}">
+      {{ csrf() }}{{ volver() }}<input type="hidden" name="numero_reporte" value="{{ seleccionado.numero_reporte }}">
+      <h3>Verificar reporte</h3>
+      <label>Severidad ratificada<select name="severidad" required>{% for severidad in severidades %}<option value="{{ severidad }}" {{ 'selected' if severidad == seleccionado.severidad }}>{{ severidad|capitalize }}</option>{% endfor %}</select></label>
+      <label>Funcionario<select name="funcionario" required><option value="">Seleccione…</option>{% for f in funcionarios %}<option value="{{ [f.rif_institucion, f.nombre_funcionario]|tojson }}">{{ f.nombre_funcionario }} · {{ f.rif_institucion }}</option>{% endfor %}</select></label>
+      <button class="boton" type="submit">Verificar y activar</button>
+    </form>
+    {% elif seleccionado.estado == 'activa' %}
+    <div class="rejilla">
+      <form class="formulario" method="post" action="{{ url_for('bloque2.accion_incidencias', accion='actualizar-severidad') }}">
+        {{ csrf() }}{{ volver() }}<input type="hidden" name="numero_reporte" value="{{ seleccionado.numero_reporte }}">
+        <h3>Actualizar severidad</h3>
+        <label>Nueva severidad<select name="severidad" required>{% for severidad in severidades %}<option value="{{ severidad }}" {{ 'selected' if severidad == seleccionado.severidad }}>{{ severidad|capitalize }}</option>{% endfor %}</select></label>
+        <button class="boton" type="submit">Guardar severidad</button>
+      </form>
+      <form class="formulario" method="post" action="{{ url_for('bloque2.accion_incidencias', accion='prorrogar') }}">
+        {{ csrf() }}{{ volver() }}<input type="hidden" name="numero_reporte" value="{{ seleccionado.numero_reporte }}">
+        <h3>Prorrogar fecha de resolución</h3>
+        <label>Nueva fecha estimada<input type="date" name="nueva_fecha_estimada" min="{{ seleccionado.fecha_estimada_efectiva.strftime('%Y-%m-%d') if seleccionado.fecha_estimada_efectiva else '' }}" required></label>
+        <label>Justificación<textarea name="justificacion" maxlength="1000" required></textarea></label>
+        <button class="boton" type="submit">Registrar prórroga</button>
+      </form>
+      <form class="formulario" method="post" action="{{ url_for('bloque2.accion_incidencias', accion='cerrar') }}">
+        {{ csrf() }}{{ volver() }}<input type="hidden" name="numero_reporte" value="{{ seleccionado.numero_reporte }}">
+        <h3>Cerrar incidencia</h3>
+        <label>Funcionario responsable<select name="funcionario" required><option value="">Seleccione…</option>{% for f in funcionarios %}<option value="{{ [f.rif_institucion, f.nombre_funcionario]|tojson }}">{{ f.nombre_funcionario }} · {{ f.rif_institucion }}</option>{% endfor %}</select></label>
+        <button class="boton peligro" type="submit">Cerrar como resuelta</button>
+      </form>
+    </div>
+    {% else %}
+    <p class="menor">Esta incidencia ya está resuelta; su historial se conserva y no admite más cambios.</p>
+    {% endif %}
+  </section>
+  {% else %}
+  <section class="panel"><p class="vacio">Seleccione una incidencia de la lista para gestionar su estado.</p></section>
+  {% endif %}
+</div>
+{% endblock %}

@@ -46,7 +46,7 @@ def _clave_seleccionada():
     return partes if all(partes) else None
 
 
-def _renderizar(gestion):
+def _renderizar_reporte():
     rol = rol_actual()
     rutas = consultas.listar_rutas(rol)
     try:
@@ -60,23 +60,58 @@ def _renderizar(gestion):
         ruta["clave"] = consultas.serializar_clave(seleccion)
     else:
         ruta, vias, paradas = None, [], []
-    datos_gestion = consultas.infraestructura(rol) if gestion else {}
     return render_template(
         "bloque2/f06_transbordos.html", rutas=rutas, seleccion=ruta,
         vias_reporte=vias, paradas_reporte=paradas,
-        puede_gestionar=gestion, vuelta=ruta["clave"] if ruta else "",
-        **datos_gestion)
+        )
+
+
+def _renderizar_gestion():
+    rol = rol_actual()
+    datos = consultas.infraestructura(rol)
+    tipo = request.args.get("tipo", "")
+    clave = None
+    seleccionado = None
+    if tipo == "via":
+        try:
+            clave = _leer_clave(request.args.get("clave", ""))
+        except ValueError as exc:
+            abort(400, description=str(exc))
+        clave_json = consultas.serializar_clave(clave)
+        seleccionado = next((via for via in datos["vias"]
+                             if via["clave"] == clave_json), None)
+    elif tipo == "parada":
+        codigo = (request.args.get("codigo") or "").strip()
+        if not codigo:
+            abort(400, description="Seleccione una parada válida.")
+        seleccionado = next((parada for parada in datos["paradas"]
+                             if parada["codigo_oficial"] == codigo), None)
+    elif tipo:
+        abort(400, description="Seleccione un tipo de infraestructura válido.")
+    if tipo and seleccionado is None:
+        abort(404)
+    tramos_seleccionados = (
+        [tramo for tramo in datos["tramos"]
+         if consultas.serializar_clave((
+             tramo["nombre_estado"], tramo["nombre_municipio"],
+             tramo["nombre_via"])) == seleccionado["clave"]]
+        if tipo == "via" else [])
+    rutas = consultas.listar_rutas(rol)
+    return render_template(
+        "bloque2/f06_gestion.html", **datos, rutas=rutas,
+        tipo_seleccionado=tipo, seleccionado=seleccionado,
+        tramos_seleccionados=tramos_seleccionados)
 
 
 @bp.route("/reporte/rc-06")
 def reporte_rc06():
-    return _renderizar(False)
+    return _renderizar_reporte()
 
 
 @bp.route("/transbordos")
 @requiere_rol(*ROLES_GESTION)
 def transbordos():
-    return _renderizar(True)
+    return _renderizar_gestion()
 
 
 def _texto(form, campo, maximo=150):
@@ -208,19 +243,15 @@ def _actualizar_parada(rol):
     flash(f"Parada «{nombre}» actualizada.", "ok")
 
 
-def _actualizar_tramo(rol):
-    estado = _texto(request.form, "estado", 60)
-    municipio = _texto(request.form, "municipio", 100)
-    via = _texto(request.form, "nombre_via", 150)
-    actual = _entero(request.form, "numero_actual", 1, 99999)
-    destino = _entero(request.form, "nuevo_numero", 1, 99999)
-    consultas.actualizar_tramo(rol, estado, municipio, via, actual, destino)
-    flash(f"Tramos de «{via}» reordenados.", "ok")
-
-
 def _volver():
-    ruta = (request.form.get("volver_ruta") or "").strip()
-    argumentos = {"ruta": ruta} if ruta else {}
+    tipo = (request.form.get("volver_tipo") or "").strip()
+    clave = (request.form.get("volver_clave") or "").strip()
+    codigo = (request.form.get("volver_codigo") or "").strip()
+    argumentos = {}
+    if tipo == "via" and clave:
+        argumentos.update(tipo=tipo, clave=clave)
+    elif tipo == "parada" and codigo:
+        argumentos.update(tipo=tipo, codigo=codigo)
     return redirect(url_for("bloque2.transbordos", **argumentos))
 
 
@@ -228,6 +259,7 @@ def _volver():
 @requiere_rol(*ROLES_GESTION)
 def accion_transbordos(accion):
     rol = rol_actual()
+    conservar_seleccion = True
     try:
         if accion == "via-crear":
             _crear_via(rol)
@@ -239,13 +271,12 @@ def accion_transbordos(accion):
                 _texto(request.form, "municipio", 100),
                 _texto(request.form, "nombre_via", 150))
             flash("Vía eliminada.", "ok")
+            conservar_seleccion = False
         elif accion == "tramo-crear":
             estado, municipio, via = _leer_clave(
                 _texto(request.form, "via_clave", 500))
             siguiente = consultas.crear_tramo(rol, estado, municipio, via)
             flash(f"Tramo {siguiente} agregado a «{via}».", "ok")
-        elif accion == "tramo-editar":
-            _actualizar_tramo(rol)
         elif accion == "tramo-eliminar":
             consultas.eliminar_tramo(
                 rol, _texto(request.form, "estado", 60),
@@ -261,6 +292,7 @@ def accion_transbordos(accion):
             consultas.eliminar_parada(
                 rol, _texto(request.form, "codigo_oficial", 30))
             flash("Parada eliminada.", "ok")
+            conservar_seleccion = False
         elif accion == "via-ruta-agregar":
             ruta = _leer_clave(_texto(request.form, "ruta_clave", 500))
             via = _leer_clave(_texto(request.form, "via_clave", 500))
@@ -278,4 +310,4 @@ def accion_transbordos(accion):
     except oracledb.Error as exc:
         texto, tipo = mensaje_amigable(exc)
         flash(texto, tipo)
-    return _volver()
+    return _volver() if conservar_seleccion else redirect(url_for("bloque2.transbordos"))
