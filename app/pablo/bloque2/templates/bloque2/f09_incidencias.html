@@ -55,7 +55,7 @@
     </table></div>
   </div>
   <div class="panel">
-    <h2>Incidencias activas</h2>
+    <h2>Incidencias abiertas en la ruta</h2>
     <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva>
       <thead><tr><th>Incidencia</th><th>Severidad</th><th>Resolución est.</th><th>Estado</th><th>Funcionario</th></tr></thead>
       <tbody>{% for fila in seleccion.incidencias %}<tr>
@@ -64,7 +64,7 @@
         <td>{{ fila.fecha_estimada_efectiva.strftime('%d/%m/%Y') if fila.fecha_estimada_efectiva else '—' }}</td>
         <td>{{ fila.estado|capitalize }}</td>
         <td>{{ fila.verificador_nombre_funcionario or '—' }}</td>
-      </tr>{% else %}<tr><td colspan="5" class="vacio">No hay incidencias vigentes en esta ruta.</td></tr>{% endfor %}</tbody>
+      </tr>{% else %}<tr><td colspan="5" class="vacio">No hay incidencias abiertas en esta ruta.</td></tr>{% endfor %}</tbody>
     </table></div>
   </div>
 </section>
@@ -97,7 +97,7 @@
     {% if b2.rol in ('institucion', 'ente') %}
     {% set url_gestion = '#gestion-incidencias' if puede_gestionar else url_for('bloque2.incidencias', ruta=vuelta or None, _anchor='gestion-incidencias') %}
     <a class="boton" href="{{ url_gestion }}">Verificar</a>
-    <a class="boton" href="{{ url_gestion }}">Ratificar severidad</a>
+    <a class="boton" href="{{ url_gestion }}">Actualizar severidad</a>
     <a class="boton" href="{{ url_gestion }}">Registrar prórroga</a>
     <a class="boton" href="{{ url_gestion }}">Cerrar incidencia</a>
     {% endif %}
@@ -134,7 +134,7 @@
 {% if puede_gestionar %}
 <section class="panel gestion">
   <p class="etiqueta">CRUD-09 · GESTIÓN INSTITUCIONAL</p>
-  <h2>Verificar, prorrogar o cerrar incidencias</h2>
+  <h2>Gestionar incidencias: verificar, actualizar severidad, prorrogar o cerrar</h2>
   <p class="menor">Las incidencias no se eliminan. La verificación, las prórrogas y el cierre se ejecutan mediante la API PL/SQL de gestión.</p>
 </section>
 <section class="panel" id="gestion-incidencias">
@@ -158,6 +158,13 @@
           </form>
         </details>
         {% elif fila.estado == 'activa' %}
+        <details><summary class="mini">Actualizar severidad</summary>
+          <form class="formulario" method="post" action="{{ url_for('bloque2.accion_incidencias', accion='actualizar-severidad') }}">
+            {{ csrf() }}{{ volver() }}<input type="hidden" name="numero_reporte" value="{{ fila.numero_reporte }}">
+            <label>Nueva severidad<select name="severidad" required>{% for severidad in severidades %}<option value="{{ severidad }}" {{ 'selected' if severidad == fila.severidad }}>{{ severidad|capitalize }}</option>{% endfor %}</select></label>
+            <button class="boton" type="submit">Guardar severidad</button>
+          </form>
+        </details>
         <details><summary class="mini">Prorrogar</summary>
           <form class="formulario" method="post" action="{{ url_for('bloque2.accion_incidencias', accion='prorrogar') }}">
             {{ csrf() }}{{ volver() }}<input type="hidden" name="numero_reporte" value="{{ fila.numero_reporte }}">

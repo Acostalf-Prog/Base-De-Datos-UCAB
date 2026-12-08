@@ -20,7 +20,6 @@
     <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva><thead><tr><th>Orden</th><th>Tipo</th><th>Punto / hito / parada</th><th>ID</th><th>Tiempo de permanencia</th>{% if puede_gestionar %}<th data-no-sort>Acciones</th>{% endif %}</tr></thead><tbody>
     {% for p in composicion %}<tr><td class="num">{{ p.orden }}</td><td>{{ p.tipo }}</td><td>{{ p.nombre or 'Sin nombre asociado' }}</td><td class="num">{{ p.id_punto_de_ruta }}</td><td>No registrado</td>
       {% if puede_gestionar %}<td><div class="fila-accion">
-        <form method="post" action="{{ url_for('bloque2.accion', nombre='composicion-reordenar') }}">{{ clave_form() }}<input type="hidden" name="id_punto_de_ruta" value="{{ p.id_punto_de_ruta }}"><select name="orden" aria-label="Nuevo orden para {{ p.nombre or p.id_punto_de_ruta }}">{% for o in range(1, composicion|length + 1) %}<option value="{{ o }}" {{ 'selected' if o == p.orden }}>{{ o }}</option>{% endfor %}</select><button class="mini" type="submit">Mover</button></form>
         <form method="post" action="{{ url_for('bloque2.accion', nombre='composicion-quitar') }}">{{ clave_form() }}<input type="hidden" name="id_punto_de_ruta" value="{{ p.id_punto_de_ruta }}"><button class="mini peligro" type="submit">Quitar</button></form>
       </div></td>{% endif %}
     </tr>{% else %}<tr><td colspan="{{ 6 if puede_gestionar else 5 }}" class="vacio">Sin composición registrada.</td></tr>{% endfor %}

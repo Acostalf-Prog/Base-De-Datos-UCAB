@@ -218,6 +218,15 @@ def main():
     assert any("MERGE INTO compone" in sql for sql, _binds in LOG
                if isinstance(sql, str))
 
+    c, _ = cliente("ente")
+    r = c.get("/ruta", query_string={"e": "Distrito Capital",
+                                     "m": "Libertador",
+                                     "r": "Casco Histórico"})
+    assert r.status_code == 200
+    html_ruta = r.get_data(as_text=True)
+    assert "composicion-reordenar" not in html_ruta
+    assert ">Mover<" not in html_ruta
+
     c, token = cliente("ente")
     r = c.post("/ruta/accion/guia-agregar", data={
         "csrf": token, "e": "Distrito Capital", "m": "Libertador",

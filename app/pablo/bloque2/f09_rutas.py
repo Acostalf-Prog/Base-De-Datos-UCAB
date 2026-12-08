@@ -211,6 +211,12 @@ def accion_incidencias(accion):
             justificacion = _texto(request.form, "justificacion", 1000)
             consultas.prorrogar(rol, numero, nueva_fecha, justificacion)
             flash(f"Prórroga registrada para la incidencia {numero}.", "ok")
+        elif accion == "actualizar-severidad":
+            if incidencia["estado"] != "activa":
+                raise ValueError("Solo se puede actualizar la severidad de incidencias activas.")
+            severidad = _opcion(request.form, "severidad", consultas.SEVERIDADES)
+            consultas.actualizar_severidad(rol, numero, severidad)
+            flash(f"Severidad de la incidencia {numero} actualizada.", "ok")
         elif accion == "cerrar":
             if incidencia["estado"] != "activa":
                 raise ValueError("Solo se pueden cerrar incidencias activas.")

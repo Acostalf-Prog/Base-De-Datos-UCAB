@@ -78,14 +78,14 @@
       <a class="boton" href="#nueva-via">Nueva vía</a>
       <a class="boton" href="#nuevos-tramos">Nuevo tramo</a>
       <a class="boton" href="#nueva-parada">Nueva parada</a>
-      <a class="boton" href="#paradas-registradas">Actualizar disponibilidad</a>
+      <a class="boton" href="#paradas-registradas">Editar paradas y disponibilidad</a>
       <a class="boton" href="#vias-registradas">Editar</a>
       <a class="boton peligro" href="#paradas-registradas">Eliminar</a>
     {% else %}
       <a class="boton" href="{{ url_for('bloque2.transbordos', ruta=vuelta or None, _anchor='nueva-via') }}">Nueva vía</a>
       <a class="boton" href="{{ url_for('bloque2.transbordos', ruta=vuelta or None, _anchor='nuevos-tramos') }}">Nuevo tramo</a>
       <a class="boton" href="{{ url_for('bloque2.transbordos', ruta=vuelta or None, _anchor='nueva-parada') }}">Nueva parada</a>
-      <a class="boton" href="{{ url_for('bloque2.transbordos', ruta=vuelta or None, _anchor='paradas-registradas') }}">Actualizar disponibilidad</a>
+      <a class="boton" href="{{ url_for('bloque2.transbordos', ruta=vuelta or None, _anchor='paradas-registradas') }}">Editar paradas y disponibilidad</a>
       <a class="boton" href="{{ url_for('bloque2.transbordos', ruta=vuelta or None, _anchor='vias-registradas') }}">Editar</a>
       <a class="boton peligro" href="{{ url_for('bloque2.transbordos', ruta=vuelta or None, _anchor='paradas-registradas') }}">Eliminar</a>
     {% endif %}
@@ -197,7 +197,7 @@
   <div class="tabla-caja"><table class="tabla chica" data-tabla-interactiva><thead><tr><th>Parada</th><th>Modalidad</th><th>Disponibilidad</th><th>Vías</th><th class="tabla-acciones-col" data-no-sort>Acciones</th></tr></thead><tbody>
     {% for p in paradas %}<tr><td>{{ p.nombre_parada }}<br><span class="menor">{{ p.codigo_oficial }}</span></td><td>{{ p.modalidad|capitalize }}</td><td>{{ p.estado_disponibilidad|capitalize }}</td>
       <td>{% for clave in p.vias %}{% for v in vias if v.clave == clave %}{{ v.nombre_via }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}—{% endfor %}</td>
-      <td><details><summary class="mini">Editar</summary>
+      <td><details><summary class="mini">Editar datos y disponibilidad</summary>
         <form class="formulario" method="post" action="{{ url_for('bloque2.accion_transbordos', accion='parada-editar') }}">
           {{ csrf() }}{{ volver() }}<input type="hidden" name="codigo_oficial" value="{{ p.codigo_oficial }}">
           <label>Nombre<input name="nombre_parada" maxlength="150" value="{{ p.nombre_parada }}" required></label>

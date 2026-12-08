@@ -122,6 +122,8 @@ def main():
     respuesta = c.get("/transbordos?ruta=" + CLAVE_RUTA)
     assert respuesta.status_code == 200
     assert "Nueva parada" in respuesta.get_data(as_text=True)
+    assert "Editar paradas y disponibilidad" in respuesta.get_data(as_text=True)
+    assert "Editar datos y disponibilidad" in respuesta.get_data(as_text=True)
 
     c, token = cliente("institucion")
     respuesta = c.post("/transbordos/accion/via-crear", data={

@@ -61,6 +61,8 @@ GRANT INSERT ON rutas.incidencia          TO rol_visitante, rol_guia;
 
 -- ---------- 4. Institución: infraestructura e incidencias ----------
 GRANT EXECUTE ON rutas.pkg_b2_gestion_incidencias TO rol_institucion, rol_ente_turismo;
+GRANT UPDATE (severidad) ON rutas.incidencia
+  TO rol_institucion, rol_ente_turismo;
 GRANT EXECUTE ON rutas.pkg_b2_infraestructura TO rol_institucion, rol_ente_turismo;
 GRANT UPDATE (tipo, condicion_terreno, estado)
   ON rutas.via TO rol_institucion, rol_ente_turismo;

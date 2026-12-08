@@ -162,7 +162,8 @@ def main():
     c, _ = cliente("institucion")
     respuesta = c.get("/incidencias")
     assert respuesta.status_code == 200
-    assert "Verificar, prorrogar o cerrar incidencias" in respuesta.get_data(as_text=True)
+    assert "actualizar severidad, prorrogar o cerrar" in respuesta.get_data(as_text=True)
+    assert "Actualizar severidad" in respuesta.get_data(as_text=True)
 
     c, token = cliente("visitante")
     deteccion = datetime.now().replace(second=0, microsecond=0)
@@ -213,6 +214,24 @@ def main():
     assert respuesta.status_code == 302
     assert any("pkg_b2_gestion_incidencias.prorrogar_incidencia" in sql
                for sql, _ in LOG)
+
+    c, token = cliente("institucion")
+    respuesta = c.post("/incidencias/accion/actualizar-severidad", data={
+        "csrf": token, "numero_reporte": "4001", "severidad": "crítica",
+    })
+    assert respuesta.status_code == 302
+    assert any("UPDATE incidencia SET severidad=:severidad" in sql
+               for sql, _ in LOG)
+
+    ESTADO_INCIDENCIA = "preliminar"
+    c, token = cliente("institucion")
+    respuesta = c.post("/incidencias/accion/actualizar-severidad", data={
+        "csrf": token, "numero_reporte": "4001", "severidad": "crítica",
+    })
+    assert respuesta.status_code == 302
+    assert not any("UPDATE incidencia SET severidad=:severidad" in sql
+                   for sql, _ in LOG)
+    ESTADO_INCIDENCIA = "activa"
 
     c, token = cliente("institucion")
     respuesta = c.post("/incidencias/accion/cerrar", data={

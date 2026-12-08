@@ -291,6 +291,16 @@ def prorrogar(rol, numero, nueva_fecha, justificacion):
     )])
 
 
+def actualizar_severidad(rol, numero, severidad):
+    afectadas = db.ejecutar(rol, [(
+        "UPDATE incidencia SET severidad=:severidad "
+        "WHERE numero_reporte=:numero AND estado='activa'",
+        {"numero": numero, "severidad": severidad},
+    )])
+    if not afectadas or afectadas[0] == 0:
+        raise ValueError("La incidencia ya no está activa.")
+
+
 def cerrar(rol, numero, funcionario):
     db.ejecutar(rol, [(
         "BEGIN pkg_b2_gestion_incidencias.cerrar_incidencia("

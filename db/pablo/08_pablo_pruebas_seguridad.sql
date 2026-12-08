@@ -286,7 +286,7 @@ BEGIN
          v_filas := SQL%ROWCOUNT;
          IF v_filas <> 1 THEN RAISE_APPLICATION_ERROR(-20999, 'Falta la parada de prueba.'); END IF;
        END;]');
-  permitir('verificar, prorrogar y cerrar una incidencia',
+  permitir('verificar, actualizar severidad, prorrogar y cerrar una incidencia',
     q'[DECLARE
          v_numero incidencia.numero_reporte%TYPE;
          v_estado incidencia.estado%TYPE;
@@ -299,6 +299,10 @@ BEGIN
             AND ROWNUM = 1;
          pkg_b2_gestion_incidencias.verificar_incidencia(
            v_numero, 'crítica', 'G-20001234-1', 'Carlos Eduardo Mendoza');
+         UPDATE incidencia
+            SET severidad = 'media'
+          WHERE numero_reporte = v_numero
+            AND estado = 'activa';
          pkg_b2_gestion_incidencias.prorrogar_incidencia(
            v_numero, TRUNC(SYSDATE) + 14, 'Prueba de prórroga autorizada.');
          pkg_b2_gestion_incidencias.cerrar_incidencia(
@@ -306,12 +310,12 @@ BEGIN
          SELECT estado, severidad INTO v_estado, v_severidad
            FROM incidencia
           WHERE numero_reporte = v_numero;
-         IF v_estado <> 'resuelta' OR v_severidad <> 'crítica' THEN
+         IF v_estado <> 'resuelta' OR v_severidad <> 'media' THEN
            RAISE_APPLICATION_ERROR(-20999, 'No se completó el flujo de incidencia.');
          END IF;
        END;]');
 
-  negar('cambiar incidencias mediante DML directo',
+  negar('modificar la narrativa de incidencias mediante DML directo',
     q'[UPDATE incidencia SET narrativa = narrativa WHERE numero_reporte = -1]');
   negar('modificar rutas desde el rol de institución',
     q'[UPDATE ruta SET duracion_estimada = duracion_estimada
@@ -446,7 +450,7 @@ BEGIN
             AND nombre_ruta = 'Casco Histórico'
             AND orden IN (1, 2);
        END;]');
-  permitir('verificar, prorrogar y cerrar una incidencia',
+  permitir('verificar, actualizar severidad, prorrogar y cerrar una incidencia',
     q'[DECLARE
          v_numero incidencia.numero_reporte%TYPE;
          v_estado incidencia.estado%TYPE;
@@ -459,6 +463,10 @@ BEGIN
             AND ROWNUM = 1;
          pkg_b2_gestion_incidencias.verificar_incidencia(
            v_numero, 'crítica', 'G-20001234-1', 'Carlos Eduardo Mendoza');
+         UPDATE incidencia
+            SET severidad = 'media'
+          WHERE numero_reporte = v_numero
+            AND estado = 'activa';
          pkg_b2_gestion_incidencias.prorrogar_incidencia(
            v_numero, TRUNC(SYSDATE) + 14, 'Prueba de prórroga autorizada.');
          pkg_b2_gestion_incidencias.cerrar_incidencia(
@@ -466,7 +474,7 @@ BEGIN
          SELECT estado, severidad INTO v_estado, v_severidad
            FROM incidencia
           WHERE numero_reporte = v_numero;
-         IF v_estado <> 'resuelta' OR v_severidad <> 'crítica' THEN
+         IF v_estado <> 'resuelta' OR v_severidad <> 'media' THEN
            RAISE_APPLICATION_ERROR(-20999, 'No se completó el flujo de incidencia.');
          END IF;
        END;]');
@@ -579,7 +587,7 @@ BEGIN
          )
          RETURNING numero_reporte INTO v_reporte;
        END;]');
-  negar('modificar incidencias directamente',
+  negar('modificar la narrativa de incidencias directamente',
     q'[UPDATE incidencia SET narrativa = narrativa WHERE numero_reporte = -1]');
   negar('gestionar rutas dinámicas como guía',
     q'[BEGIN
