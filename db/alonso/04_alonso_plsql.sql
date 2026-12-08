@@ -784,6 +784,29 @@ END;
 /
 SHOW ERRORS TRIGGER trg_b3_cat_validador_com_stmt
 
+CREATE OR REPLACE TRIGGER trg_b3_cat_validador_guia_stmt
+FOR INSERT OR UPDATE OF id_validador ON guia_o_baquiano
+COMPOUND TRIGGER
+  TYPE t_ids IS TABLE OF validador.id_validador%TYPE INDEX BY PLS_INTEGER;
+  g_ids t_ids;
+
+  AFTER EACH ROW IS
+    v_idx PLS_INTEGER := g_ids.COUNT + 1;
+  BEGIN
+    g_ids(v_idx) := :NEW.id_validador;
+  END AFTER EACH ROW;
+
+  AFTER STATEMENT IS
+  BEGIN
+    FOR i IN 1 .. g_ids.COUNT LOOP
+      pkg_b3_integridad.pr_verificar_validador(g_ids(i));
+    END LOOP;
+    g_ids.DELETE;
+  END AFTER STATEMENT;
+END;
+/
+SHOW ERRORS TRIGGER trg_b3_cat_validador_guia_stmt
+
 -- =====================================================================
 -- RutasVenezuela · Segunda Entrega · Sistemas de Bases de Datos (UCAB)
 -- Script 05 · CRUD controlado PL/SQL del Bloque 3

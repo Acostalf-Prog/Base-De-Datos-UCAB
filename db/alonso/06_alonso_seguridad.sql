@@ -207,11 +207,11 @@ WHERE owner = 'RUTAS'
   AND grantee = 'ROL_AUTENTICACION';
 
 -- Hasta tener operaciones que validen la institución propietaria,
--- bloquear el acceso directo a las tablas base.
-REVOKE SELECT, INSERT, UPDATE, DELETE
+-- bloquear la escritura directa a las tablas base.
+REVOKE INSERT, UPDATE, DELETE
   ON rutas.institucion FROM rol_institucion;
 
-REVOKE SELECT, INSERT, UPDATE, DELETE
+REVOKE INSERT, UPDATE, DELETE
   ON rutas.funcionario_publico FROM rol_institucion;
 
 GRANT EXECUTE ON rutas.pkg_b3_crud03 TO rol_autenticacion;
