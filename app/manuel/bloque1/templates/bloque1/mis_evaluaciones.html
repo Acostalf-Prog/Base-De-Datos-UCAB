@@ -14,7 +14,7 @@
 {% if visitante %}
   <h2>{{ visitante.nombres }} {{ visitante.apellidos }}</h2>
   <div class="tabla-caja">
-  <table class="tabla">
+  <table data-tabla-interactiva class="tabla">
     <thead><tr><th>Fecha</th><th>Objeto evaluado</th><th>Calificación</th><th>Seguridad</th><th>Opinión</th><th>Verificada</th></tr></thead>
     <tbody>
     {% for f in filas %}

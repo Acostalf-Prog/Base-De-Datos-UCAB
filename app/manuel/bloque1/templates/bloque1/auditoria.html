@@ -10,7 +10,7 @@
 </div>
 {% if filas %}
   <div class="aviso aviso-regla">Se detectaron {{ filas|length }} incumplimiento(s).</div>
-  <div class="tabla-caja"><table class="tabla">
+  <div class="tabla-caja"><table data-tabla-interactiva class="tabla">
     <thead><tr><th>Regla</th><th>Hito</th><th>Ubicación</th><th>Detalle</th></tr></thead>
     <tbody>
     {% for f in filas %}

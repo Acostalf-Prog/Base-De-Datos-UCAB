@@ -166,3 +166,14 @@ details.renombrar[open]{padding-bottom:.3rem}
 .presentacion-titulo{font-size:1.15rem;font-weight:700;color:#12313a}
 .presentacion-texto{font-size:.88rem;color:#3d5560;margin-top:.15rem;max-width:80ch}
 @media print{.presentacion,.volver{display:none}}
+
+/* Tablas con búsqueda, orden por columna y paginado en el navegador (tablas.js) */
+.tabla-controles{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin:.4rem 0 .6rem}
+.tabla-controles input[type=search]{flex:1 1 14rem;max-width:22rem;padding:.4rem .6rem;border:1px solid var(--linea);border-radius:7px;font:inherit}
+.tabla-controles select{padding:.4rem .5rem;border:1px solid var(--linea);border-radius:7px;font:inherit;background:#fff}
+th.orden-local{cursor:pointer;white-space:nowrap;user-select:none}
+th.orden-local::after{content:" \2195";color:#9aa8b1;font-size:.8em}
+th.orden-local[aria-sort=ascending]::after{content:" \25B2";color:var(--marca)}
+th.orden-local[aria-sort=descending]::after{content:" \25BC";color:var(--marca)}
+.pagina-local{padding:.35rem .7rem;border:1px solid var(--linea);border-radius:7px;background:#fff;font:inherit;cursor:pointer}
+.pagina-local:disabled{color:#9aa8b1;cursor:default}

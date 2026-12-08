@@ -15,8 +15,8 @@
 <section class="panel">
   <h2>Estados <span class="contador">{{ estados|length }}</span></h2>
   {{ alta('estado', (), request.full_path.rstrip('?'), 'Nuevo estado', 'Ej.: Anzoátegui') }}
-  <div class="tabla-caja"><table class="tabla chica">
-    <thead><tr><th>Estado</th><th>Dependientes</th><th>Acciones</th></tr></thead>
+  <div class="tabla-caja"><table data-tabla-interactiva class="tabla chica">
+    <thead><tr><th>Estado</th><th>Dependientes</th><th data-no-sort>Acciones</th></tr></thead>
     <tbody>
     {% for f in estados %}
       <tr {{ 'class=fila-sel' if f.nombre == estado }}>
@@ -32,8 +32,8 @@
 <section class="panel sep">
   <h2>Municipios de {{ estado }} <span class="contador">{{ municipios|length }}</span></h2>
   {{ alta('municipio', (estado,), request.full_path.rstrip('?'), 'Nuevo municipio', 'Ej.: Sucre') }}
-  <div class="tabla-caja"><table class="tabla chica">
-    <thead><tr><th>Municipio</th><th>Dependientes</th><th>Acciones</th></tr></thead>
+  <div class="tabla-caja"><table data-tabla-interactiva class="tabla chica">
+    <thead><tr><th>Municipio</th><th>Dependientes</th><th data-no-sort>Acciones</th></tr></thead>
     <tbody>
     {% for f in municipios %}
       <tr {{ 'class=fila-sel' if f.nombre == municipio }}>
@@ -50,8 +50,8 @@
 <section class="panel sep">
   <h2>Parroquias de {{ municipio }} ({{ estado }}) <span class="contador">{{ parroquias|length }}</span></h2>
   {{ alta('parroquia', (estado, municipio), request.full_path.rstrip('?'), 'Nueva parroquia', 'Ej.: San José') }}
-  <div class="tabla-caja"><table class="tabla chica">
-    <thead><tr><th>Parroquia</th><th>Dependientes</th><th>Acciones</th></tr></thead>
+  <div class="tabla-caja"><table data-tabla-interactiva class="tabla chica">
+    <thead><tr><th>Parroquia</th><th>Dependientes</th><th data-no-sort>Acciones</th></tr></thead>
     <tbody>
     {% for f in parroquias %}
       <tr>
