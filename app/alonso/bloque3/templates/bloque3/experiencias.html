@@ -1,0 +1,50 @@
+{% extends "bloque3/base.html" %}
+
+{% block titulo %}Experiencias · Bloque 3{% endblock %}
+
+{% block contenido_bloque3 %}
+<header class="bloque3-listado__cabecera">
+  <p class="bloque3-kicker">F-07 · Promociones</p>
+  <h1>Experiencias promocionales</h1>
+  <p>Recorridos, comercios asociados, vigencia y condiciones de promoción.</p>
+  <span class="bloque3-listado__total">{{ experiencias|length }} experiencias</span>
+</header>
+
+{% if experiencias %}
+  <div class="bloque3-tabla-contenedor">
+    <table class="bloque3-tabla">
+      <thead>
+        <tr>
+          <th scope="col">Experiencia</th>
+          <th scope="col">Ruta y comercio</th>
+          <th scope="col">Vigencia</th>
+          <th scope="col">Promoción</th>
+          <th scope="col">Guía</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for experiencia in experiencias %}
+          <tr>
+            <td>
+              <strong>{{ experiencia.titulo }}</strong>
+              <span class="bloque3-tabla__secundario">{{ experiencia.descripcion or "Sin descripción" }}</span>
+            </td>
+            <td>
+              {{ experiencia.nombre_ruta }} · {{ experiencia.nombre_municipio }}, {{ experiencia.nombre_estado }}
+              <span class="bloque3-tabla__secundario">{{ experiencia.rif_comercio }}</span>
+            </td>
+            <td>{{ experiencia.fecha_activacion }} – {{ experiencia.fecha_vencimiento }}</td>
+            <td>
+              {{ experiencia.porcentaje_descuento }}% · {{ experiencia.precio_total }}
+              <span class="bloque3-tabla__secundario">{{ experiencia.codigo_promocional or "Sin código" }} · cupo {{ experiencia.cupo_maximo }}</span>
+            </td>
+            <td>{{ experiencia.codigo_licencia }} / {{ experiencia.rtn }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="bloque3-vacio">No hay experiencias cargadas. Ejecuta las semillas de prueba del Bloque 3.</p>
+{% endif %}
+{% endblock %}

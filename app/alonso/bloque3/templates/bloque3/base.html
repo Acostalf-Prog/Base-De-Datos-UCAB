@@ -16,6 +16,40 @@
        {% if request.endpoint == 'bloque3.inicio' %}aria-current="page"{% endif %}>
       Inicio del Bloque 3
     </a>
+    {% if rol in ['visitante', 'institucion', 'ente', 'comercio', 'guia'] %}
+      <a href="{{ url_for('bloque3.comercios') }}"
+         {% if request.endpoint == 'bloque3.comercios' %}aria-current="page"{% endif %}>
+        Comercios
+      </a>
+    {% endif %}
+    {% if rol in ['visitante', 'institucion', 'ente'] %}
+      <a href="{{ url_for('bloque3.instituciones') }}"
+         {% if request.endpoint == 'bloque3.instituciones' %}aria-current="page"{% endif %}>
+        Instituciones
+      </a>
+      <a href="{{ url_for('bloque3.visitantes') }}"
+         {% if request.endpoint == 'bloque3.visitantes' %}aria-current="page"{% endif %}>
+        Visitantes
+      </a>
+    {% endif %}
+    {% if rol in ['visitante', 'ente'] %}
+      <a href="{{ url_for('bloque3.experiencias') }}"
+         {% if request.endpoint == 'bloque3.experiencias' %}aria-current="page"{% endif %}>
+        Experiencias
+      </a>
+    {% endif %}
+    {% if rol in ['visitante', 'institucion', 'ente', 'comercio', 'guia'] %}
+      <a href="{{ url_for('bloque3.guias') }}"
+         {% if request.endpoint == 'bloque3.guias' %}aria-current="page"{% endif %}>
+        {% if rol == 'guia' %}Mi perfil de guía{% else %}Guías{% endif %}
+      </a>
+    {% endif %}
+    {% if rol == 'ente' %}
+      <a href="{{ url_for('bloque3.credenciales') }}"
+         {% if request.endpoint == 'bloque3.credenciales' %}aria-current="page"{% endif %}>
+        Credenciales
+      </a>
+    {% endif %}
     {% if rol == 'visitante' %}
       <a href="{{ url_for('bloque3.reporte_rc03') }}"
          {% if request.endpoint == 'bloque3.reporte_rc03' %}aria-current="page"{% endif %}>

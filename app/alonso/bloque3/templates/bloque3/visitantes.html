@@ -1,0 +1,43 @@
+{% extends "bloque3/base.html" %}
+
+{% block titulo %}Visitantes · Bloque 3{% endblock %}
+
+{% block contenido_bloque3 %}
+<header class="bloque3-listado__cabecera">
+  <p class="bloque3-kicker">F-10 · Perfiles</p>
+  <h1>{% if rol == 'visitante' %}Mi perfil de visitante{% else %}Visitantes{% endif %}</h1>
+  <p>Se muestran solo datos de perfil; los datos de salud y contacto de emergencia no se exponen en este listado.</p>
+  <span class="bloque3-listado__total">{{ visitantes|length }} perfiles</span>
+</header>
+
+{% if visitantes %}
+  <div class="bloque3-tabla-contenedor">
+    <table class="bloque3-tabla">
+      <thead>
+        <tr>
+          <th scope="col">Nombre</th>
+          <th scope="col">País de origen</th>
+          <th scope="col">Idioma nativo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for visitante in visitantes %}
+          <tr>
+            <td><strong>{{ visitante.nombres }} {{ visitante.apellidos }}</strong></td>
+            <td>{{ visitante.pais_origen }}</td>
+            <td>{{ visitante.idioma_nativo }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="bloque3-vacio">
+    {% if rol == 'visitante' %}
+      No se encontró un perfil asociado a esta cuenta.
+    {% else %}
+      No hay visitantes cargados. Ejecuta las semillas de prueba del Bloque 3.
+    {% endif %}
+  </p>
+{% endif %}
+{% endblock %}

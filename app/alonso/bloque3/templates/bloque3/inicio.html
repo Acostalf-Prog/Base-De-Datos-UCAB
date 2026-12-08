@@ -3,10 +3,101 @@
 {% block titulo %}Actores y economía local{% endblock %}
 
 {% block contenido_bloque3 %}
-<h1>Actores y economía local</h1>
-<p>F-03: Comercios, instituciones y funcionarios.</p>
-<p>F-07: Experiencias promocionales y credenciales digitales.</p>
-<p>F-10: Visitantes y guías o baquianos.</p>
+<section class="bloque3-inicio__hero">
+  <p class="bloque3-kicker">Turismo · Bloque 3</p>
+  <h1>Actores y economía local</h1>
+  <p>
+    Una vista del ecosistema turístico: comercios, instituciones,
+    experiencias, visitantes y guías.
+  </p>
+  {% if rol == 'visitante' %}
+    <a class="bloque3-cta" href="{{ url_for('bloque3.reporte_rc03') }}">
+      Explorar servicios por ruta <span aria-hidden="true">→</span>
+    </a>
+  {% else %}
+    <p class="bloque3-nota">
+      La consulta de servicios por ruta está habilitada para el rol Visitante.
+    </p>
+  {% endif %}
+</section>
 
-<p>El siguiente paso será implementar CRUD-03 y RC-03.</p>
+<section class="bloque3-alcance" aria-labelledby="bloque3-alcance-titulo">
+  <div class="bloque3-seccion-titulo">
+    <p class="bloque3-kicker">El módulo reúne</p>
+    <h2 id="bloque3-alcance-titulo">Actores y servicios turísticos</h2>
+  </div>
+  <div class="bloque3-alcance__grid">
+    <article class="bloque3-alcance__item">
+      <span class="bloque3-alcance__codigo">F-03</span>
+      <h3>Comercios e instituciones</h3>
+      <p>Oferta comercial, organismos y funcionarios vinculados al turismo.</p>
+    </article>
+    <article class="bloque3-alcance__item">
+      <span class="bloque3-alcance__codigo">F-07</span>
+      <h3>Experiencias y credenciales</h3>
+      <p>Experiencias promocionales y credenciales digitales para visitantes.</p>
+    </article>
+    <article class="bloque3-alcance__item">
+      <span class="bloque3-alcance__codigo">F-10</span>
+      <h3>Visitantes y guías</h3>
+      <p>Perfiles de visitantes y guías o baquianos que acompañan el recorrido.</p>
+    </article>
+  </div>
+</section>
+
+<section class="bloque3-catalogos" aria-labelledby="bloque3-catalogos-titulo">
+  <div class="bloque3-seccion-titulo">
+    <p class="bloque3-kicker">Consultas disponibles</p>
+    <h2 id="bloque3-catalogos-titulo">Explora los registros</h2>
+    <p>Los listados consultan Oracle y muestran únicamente los campos permitidos para tu rol.</p>
+  </div>
+  <div class="bloque3-catalogos__grid">
+    {% if rol in ['visitante', 'institucion', 'ente', 'comercio', 'guia'] %}
+      <a class="bloque3-catalogo" href="{{ url_for('bloque3.comercios') }}">
+        <span class="bloque3-alcance__codigo">F-03</span>
+        <strong>Comercios</strong>
+        <span>Catálogo público de servicios turísticos.</span>
+      </a>
+    {% endif %}
+    {% if rol in ['visitante', 'institucion', 'ente'] %}
+      <a class="bloque3-catalogo" href="{{ url_for('bloque3.instituciones') }}">
+        <span class="bloque3-alcance__codigo">F-03</span>
+        <strong>Instituciones</strong>
+        <span>Organismos y funcionarios de enlace.</span>
+      </a>
+      <a class="bloque3-catalogo" href="{{ url_for('bloque3.visitantes') }}">
+        <span class="bloque3-alcance__codigo">F-10</span>
+        <strong>Visitantes</strong>
+        <span>{% if rol == 'visitante' %}Tu perfil registrado.{% else %}Perfiles de visitantes.{% endif %}</span>
+      </a>
+    {% endif %}
+    {% if rol in ['visitante', 'ente'] %}
+      <a class="bloque3-catalogo" href="{{ url_for('bloque3.experiencias') }}">
+        <span class="bloque3-alcance__codigo">F-07</span>
+        <strong>Experiencias</strong>
+        <span>Promociones y recorridos disponibles.</span>
+      </a>
+    {% endif %}
+    {% if rol in ['visitante', 'institucion', 'ente', 'comercio', 'guia'] %}
+      <a class="bloque3-catalogo" href="{{ url_for('bloque3.guias') }}">
+        <span class="bloque3-alcance__codigo">F-10</span>
+        <strong>{% if rol == 'guia' %}Mi perfil de guía{% else %}Guías y baquianos{% endif %}</strong>
+        <span>{% if rol == 'guia' %}Consulta tu perfil y zona asignada.{% else %}Perfiles profesionales y zonas de servicio.{% endif %}</span>
+      </a>
+    {% endif %}
+    {% if rol == 'ente' %}
+      <a class="bloque3-catalogo" href="{{ url_for('bloque3.credenciales') }}">
+        <span class="bloque3-alcance__codigo">F-07</span>
+        <strong>Credenciales</strong>
+        <span>Estado y programación de credenciales digitales.</span>
+      </a>
+    {% endif %}
+  </div>
+</section>
+
+{% set mapa_id = "mapa-inicio" %}
+{% set mapa_titulo = "Una ruta de ejemplo en Venezuela" %}
+{% set mapa_estado = "Ejemplo ilustrativo" %}
+{% set mapa_nota = "Recorrido esquemático Valencia → Maracay → Caracas → Barcelona. Los hitos son demostrativos y no representan registros de la base de datos ni navegación vial." %}
+{% include "bloque3/_mapa_venezuela.html" %}
 {% endblock %}

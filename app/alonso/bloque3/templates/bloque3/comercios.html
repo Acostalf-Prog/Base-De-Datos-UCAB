@@ -1,0 +1,42 @@
+{% extends "bloque3/base.html" %}
+
+{% block titulo %}Comercios · Bloque 3{% endblock %}
+
+{% block contenido_bloque3 %}
+<header class="bloque3-listado__cabecera">
+  <p class="bloque3-kicker">F-03 · Catálogo público</p>
+  <h1>Comercios turísticos</h1>
+  <p>Consulta la oferta comercial sin exponer información bancaria.</p>
+  <span class="bloque3-listado__total">{{ comercios|length }} comercios</span>
+</header>
+
+{% if comercios %}
+  <div class="bloque3-tabla-contenedor">
+    <table class="bloque3-tabla">
+      <thead>
+        <tr>
+          <th scope="col">Comercio</th>
+          <th scope="col">Categoría</th>
+          <th scope="col">Permiso sanitario</th>
+          <th scope="col">Aforo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for comercio in comercios %}
+          <tr>
+            <td>
+              <strong>{{ comercio.razon_social }}</strong>
+              <span class="bloque3-tabla__secundario">{{ comercio.rif_comercio }}</span>
+            </td>
+            <td>{{ comercio.categoria_comercial }}</td>
+            <td>{{ comercio.permiso_sanitario or "No indicado" }}</td>
+            <td>{{ comercio.aforo }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="bloque3-vacio">No hay comercios cargados. Ejecuta las semillas de prueba del Bloque 3.</p>
+{% endif %}
+{% endblock %}

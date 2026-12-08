@@ -1,0 +1,42 @@
+{% extends "bloque3/base.html" %}
+
+{% block titulo %}Guías · Bloque 3{% endblock %}
+
+{% block contenido_bloque3 %}
+<header class="bloque3-listado__cabecera">
+  <p class="bloque3-kicker">F-10 · Acompañamiento local</p>
+  <h1>{% if rol == 'guia' %}Mi perfil profesional{% else %}Guías y baquianos{% endif %}</h1>
+  <p>{% if rol == 'guia' %}Consulta la información de tu cuenta de guía.{% else %}Perfiles profesionales, trayectoria, zona asignada y acreditación.{% endif %}</p>
+  <span class="bloque3-listado__total">{{ guias|length }} guías</span>
+</header>
+
+{% if guias %}
+  <div class="bloque3-tabla-contenedor">
+    <table class="bloque3-tabla">
+      <thead>
+        <tr>
+          <th scope="col">Acreditación</th>
+          <th scope="col">Zona</th>
+          <th scope="col">Trayectoria</th>
+          <th scope="col">Tarifa por hora</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for guia in guias %}
+          <tr>
+            <td>
+              <strong>{{ guia.codigo_licencia }}</strong>
+              <span class="bloque3-tabla__secundario">{{ guia.acreditacion_oficial }} · RTN {{ guia.rtn }}</span>
+            </td>
+            <td>{{ guia.zona_asignada }}</td>
+            <td>{{ guia.anios_trayectoria }} años</td>
+            <td>{{ guia.tarifa_horaria }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="bloque3-vacio">No hay guías cargados. Ejecuta las semillas de prueba del Bloque 3.</p>
+{% endif %}
+{% endblock %}

@@ -2,7 +2,7 @@
 
 import math
 
-from flask import abort, render_template, request
+from flask import abort, render_template, request, session
 
 from . import bp
 from . import consultas as q
@@ -27,6 +27,84 @@ def inicio():
     return render_template(
         "bloque3/inicio.html",
         rol=rol_actual(),
+    )
+
+
+@bp.get("/comercios")
+@requiere_rol(
+    "visitante",
+    "institucion",
+    "ente",
+    "comercio",
+    "guia",
+)
+def comercios():
+    rol = rol_actual()
+    return render_template(
+        "bloque3/comercios.html",
+        comercios=q.listar_comercios(rol),
+    )
+
+
+@bp.get("/instituciones")
+@requiere_rol("visitante", "institucion", "ente")
+def instituciones():
+    rol = rol_actual()
+    return render_template(
+        "bloque3/instituciones.html",
+        instituciones=q.listar_instituciones(
+            rol,
+            rif_institucion=session.get("rif_institucion"),
+        ),
+    )
+
+
+@bp.get("/experiencias")
+@requiere_rol("visitante", "ente")
+def experiencias():
+    rol = rol_actual()
+    return render_template(
+        "bloque3/experiencias.html",
+        experiencias=q.listar_experiencias(rol),
+    )
+
+
+@bp.get("/visitantes")
+@requiere_rol("visitante", "institucion", "ente")
+def visitantes():
+    rol = rol_actual()
+    filas = q.listar_visitantes(
+        rol,
+        tipo_documento=session.get("tipo_documento"),
+        numero_documento=session.get("numero_documento"),
+    )
+    return render_template(
+        "bloque3/visitantes.html",
+        visitantes=filas,
+    )
+
+
+@bp.get("/guias")
+@requiere_rol("visitante", "institucion", "ente", "comercio")
+def guias():
+    rol = rol_actual()
+    return render_template(
+        "bloque3/guias.html",
+        guias=q.listar_guias(
+            rol,
+            codigo_licencia=session.get("codigo_licencia"),
+            rtn=session.get("rtn"),
+        ),
+    )
+
+
+@bp.get("/credenciales")
+@requiere_rol("ente")
+def credenciales():
+    rol = rol_actual()
+    return render_template(
+        "bloque3/credenciales.html",
+        credenciales=q.listar_credenciales(rol),
     )
 
 
@@ -92,6 +170,7 @@ def reporte_rc03():
                 "longitud": float(s["longitud"]),
             }
             for s in servicios
+            if s["latitud"] is not None and s["longitud"] is not None
         ],
     }
 

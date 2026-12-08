@@ -1,0 +1,42 @@
+{% extends "bloque3/base.html" %}
+
+{% block titulo %}Instituciones · Bloque 3{% endblock %}
+
+{% block contenido_bloque3 %}
+<header class="bloque3-listado__cabecera">
+  <p class="bloque3-kicker">F-03 · Sector público</p>
+  <h1>Instituciones y funcionarios</h1>
+  <p>Organismos turísticos, nivel de competencia y funcionario de enlace.</p>
+  <span class="bloque3-listado__total">{{ instituciones|length }} instituciones</span>
+</header>
+
+{% if instituciones %}
+  <div class="bloque3-tabla-contenedor">
+    <table class="bloque3-tabla">
+      <thead>
+        <tr>
+          <th scope="col">Institución</th>
+          <th scope="col">Competencia</th>
+          <th scope="col">Funcionario de enlace</th>
+          <th scope="col">Decreto / adscripción</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for institucion in instituciones %}
+          <tr>
+            <td>
+              <strong>{{ institucion.denominacion_oficial }}</strong>
+              <span class="bloque3-tabla__secundario">{{ institucion.rif_institucion }}</span>
+            </td>
+            <td>{{ institucion.nivel_territorial_competencia }}</td>
+            <td>{{ institucion.nombre_funcionario_enlace }}</td>
+            <td>{{ institucion.decreto_adscripcion }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="bloque3-vacio">No hay instituciones cargadas. Ejecuta las semillas de prueba del Bloque 3.</p>
+{% endif %}
+{% endblock %}

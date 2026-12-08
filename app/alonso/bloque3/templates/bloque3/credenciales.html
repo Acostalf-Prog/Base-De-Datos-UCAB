@@ -1,0 +1,41 @@
+{% extends "bloque3/base.html" %}
+
+{% block titulo %}Credenciales · Bloque 3{% endblock %}
+
+{% block contenido_bloque3 %}
+<header class="bloque3-listado__cabecera">
+  <p class="bloque3-kicker">F-07 · Control de credenciales</p>
+  <h1>Credenciales digitales</h1>
+  <p>Consulta de estado y programación. Los datos personales del visitante se mantienen ocultos.</p>
+  <span class="bloque3-listado__total">{{ credenciales|length }} credenciales</span>
+</header>
+
+{% if credenciales %}
+  <div class="bloque3-tabla-contenedor">
+    <table class="bloque3-tabla">
+      <thead>
+        <tr>
+          <th scope="col">Código</th>
+          <th scope="col">Programada</th>
+          <th scope="col">Beneficiarios</th>
+          <th scope="col">Monto abonado</th>
+          <th scope="col">Estado</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for credencial in credenciales %}
+          <tr>
+            <td><strong>{{ credencial.codigo_verificacion }}</strong></td>
+            <td>{{ credencial.fecha_hora_programada }}</td>
+            <td>{{ credencial.cantidad_beneficiarios }}</td>
+            <td>{{ credencial.monto_abonado }}</td>
+            <td><span class="bloque3-estado">{{ credencial.estado }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="bloque3-vacio">No hay credenciales cargadas. Ejecuta las semillas de prueba del Bloque 3.</p>
+{% endif %}
+{% endblock %}

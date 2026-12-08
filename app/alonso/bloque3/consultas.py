@@ -21,7 +21,26 @@ def listar_comercios(rol):
     )
 
 
-def listar_instituciones(rol):
+def listar_instituciones(rol, rif_institucion=None):
+    if rol == "institucion":
+        if not rif_institucion:
+            return []
+
+        return db.consultar(
+            rol,
+            """
+            SELECT rif_institucion,
+                   denominacion_oficial,
+                   decreto_adscripcion,
+                   nivel_territorial_competencia,
+                   nombre_funcionario_enlace
+              FROM institucion
+             WHERE rif_institucion = :rif_institucion
+             ORDER BY denominacion_oficial
+            """,
+            {"rif_institucion": rif_institucion},
+        )
+
     return db.consultar(
         rol,
         """
@@ -60,25 +79,61 @@ def listar_experiencias(rol):
     )
 
 
-def listar_visitantes(rol):
+def listar_visitantes(rol, tipo_documento=None, numero_documento=None):
+    if rol == "visitante":
+        if not tipo_documento or not numero_documento:
+            return []
+
+        return db.consultar(
+            rol,
+            """
+            SELECT nombres, apellidos, pais_origen, idioma_nativo
+              FROM visitante
+             WHERE tipo_documento = :tipo_documento
+               AND numero_documento = :numero_documento
+             ORDER BY apellidos, nombres
+            """,
+            {
+                "tipo_documento": tipo_documento,
+                "numero_documento": numero_documento,
+            },
+        )
+
     return db.consultar(
         rol,
         """
-        SELECT tipo_documento,
-               numero_documento,
-               nombres,
-               apellidos,
-               pais_origen,
-               idioma_nativo,
-               grupo_sanguineo,
-               telefono_emergencia
+        SELECT nombres, apellidos, pais_origen, idioma_nativo
           FROM visitante
          ORDER BY apellidos, nombres
         """,
     )
 
 
-def listar_guias(rol):
+def listar_guias(rol, codigo_licencia=None, rtn=None):
+    if rol == "guia":
+        if not codigo_licencia or not rtn:
+            return []
+
+        return db.consultar(
+            rol,
+            """
+            SELECT codigo_licencia,
+                   rtn,
+                   anios_trayectoria,
+                   tarifa_horaria,
+                   zona_asignada,
+                   acreditacion_oficial
+              FROM guia_o_baquiano
+             WHERE codigo_licencia = :codigo_licencia
+               AND rtn = :rtn
+             ORDER BY codigo_licencia, rtn
+            """,
+            {
+                "codigo_licencia": codigo_licencia,
+                "rtn": rtn,
+            },
+        )
+
     return db.consultar(
         rol,
         """
@@ -90,6 +145,21 @@ def listar_guias(rol):
                acreditacion_oficial
           FROM guia_o_baquiano
          ORDER BY codigo_licencia, rtn
+        """,
+    )
+
+
+def listar_credenciales(rol):
+    return db.consultar(
+        rol,
+        """
+        SELECT codigo_verificacion,
+               fecha_hora_programada,
+               monto_abonado,
+               cantidad_beneficiarios,
+               estado
+          FROM credencial_digital
+         ORDER BY fecha_hora_programada DESC, codigo_verificacion
         """,
     )
 

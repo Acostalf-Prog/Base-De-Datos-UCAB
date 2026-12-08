@@ -1,0 +1,204 @@
+import os
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+os.environ.setdefault("RUTAS_SECRET_KEY", "clave-de-prueba-solo-local")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+import run_app
+from alonso.bloque3 import consultas
+
+
+class PruebasListadosBloque3(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = run_app.crear_app()
+        cls.app.config.update(TESTING=True)
+
+    def cliente(self, rol="visitante", **actor):
+        cliente = self.app.test_client()
+        with cliente.session_transaction() as sesion:
+            sesion["id_cuenta"] = 1
+            sesion["rol"] = rol
+            sesion["usuario"] = "prueba"
+            sesion.update(actor)
+        return cliente
+
+    def test_visitante_ve_navegacion_publica_pero_no_credenciales(self):
+        respuesta = self.cliente().get("/bloque3/")
+
+        self.assertEqual(respuesta.status_code, 200)
+        html = respuesta.get_data(as_text=True)
+        self.assertIn("/bloque3/comercios", html)
+        self.assertIn("/bloque3/visitantes", html)
+        self.assertIn("/bloque3/guias", html)
+        self.assertNotIn("/bloque3/credenciales", html)
+
+    def test_listados_requieren_sesion_autenticada(self):
+        respuesta = self.app.test_client().get("/bloque3/comercios")
+        self.assertEqual(respuesta.status_code, 401)
+
+    @patch(
+        "alonso.bloque3.rutas.q.listar_comercios",
+        return_value=[{
+            "rif_comercio": "J-30112233-4",
+            "razon_social": "Café de prueba",
+            "categoria_comercial": "Restaurante",
+            "permiso_sanitario": "MS-DC-2025-0891",
+            "aforo": 45,
+        }],
+    )
+    @patch(
+        "alonso.bloque3.rutas.q.listar_instituciones",
+        return_value=[{
+            "rif_institucion": "G-20001234-1",
+            "denominacion_oficial": "Instituto de prueba",
+            "decreto_adscripcion": "Decreto de prueba",
+            "nivel_territorial_competencia": "Nacional",
+            "nombre_funcionario_enlace": "Ana Prueba",
+        }],
+    )
+    @patch(
+        "alonso.bloque3.rutas.q.listar_experiencias",
+        return_value=[{
+            "titulo": "Recorrido de prueba",
+            "fecha_activacion": "2026-12-01",
+            "fecha_vencimiento": "2026-12-31",
+            "porcentaje_descuento": 10,
+            "cupo_maximo": 12,
+            "codigo_promocional": "PRUEBA10",
+            "precio_total": 30,
+            "descripcion": "Experiencia de demostración.",
+            "rif_comercio": "J-30112233-4",
+            "nombre_estado": "Distrito Capital",
+            "nombre_municipio": "Libertador",
+            "nombre_ruta": "Casco Histórico",
+            "codigo_licencia": "G-0231",
+            "rtn": "RTN-04512",
+        }],
+    )
+    @patch(
+        "alonso.bloque3.rutas.q.listar_visitantes",
+        return_value=[{
+            "nombres": "Valeria",
+            "apellidos": "Pérez",
+            "pais_origen": "Venezuela",
+            "idioma_nativo": "Español",
+        }],
+    )
+    @patch(
+        "alonso.bloque3.rutas.q.listar_guias",
+        return_value=[{
+            "codigo_licencia": "G-0231",
+            "rtn": "RTN-04512",
+            "anios_trayectoria": 8,
+            "tarifa_horaria": 12,
+            "zona_asignada": "Distrito Capital",
+            "acreditacion_oficial": "MINTUR-ACRED-2022-0231",
+        }],
+    )
+    def test_listados_principales_muestran_registros(
+        self,
+        _guias,
+        _visitantes,
+        _experiencias,
+        _instituciones,
+        _comercios,
+    ):
+        cliente = self.cliente(
+            tipo_documento="cédula",
+            numero_documento="V-28456123",
+        )
+        casos = (
+            ("/bloque3/comercios", "Café de prueba"),
+            ("/bloque3/instituciones", "Instituto de prueba"),
+            ("/bloque3/experiencias", "Recorrido de prueba"),
+            ("/bloque3/visitantes", "Valeria Pérez"),
+            ("/bloque3/guias", "G-0231"),
+        )
+
+        for ruta, texto in casos:
+            with self.subTest(ruta=ruta):
+                respuesta = cliente.get(ruta)
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertIn(texto, respuesta.get_data(as_text=True))
+
+    @patch(
+        "alonso.bloque3.rutas.q.listar_credenciales",
+        return_value=[{
+            "codigo_verificacion": "RV-48K2-9QX",
+            "fecha_hora_programada": "2026-12-20 10:00",
+            "monto_abonado": 45,
+            "cantidad_beneficiarios": 3,
+            "estado": "emitido",
+        }],
+    )
+    def test_credenciales_solo_ente_y_sin_identidad_de_visitante(
+        self,
+        listar_credenciales,
+    ):
+        respuesta = self.cliente("ente").get("/bloque3/credenciales")
+
+        self.assertEqual(respuesta.status_code, 200)
+        html = respuesta.get_data(as_text=True)
+        self.assertIn("RV-48K2-9QX", html)
+        self.assertNotIn("V-28456123", html)
+        listar_credenciales.assert_called_once_with("ente")
+
+        restringida = self.cliente("visitante").get("/bloque3/credenciales")
+        self.assertEqual(restringida.status_code, 302)
+        listar_credenciales.assert_called_once()
+
+    @patch("alonso.bloque3.consultas.db.consultar", return_value=[])
+    def test_visitante_solo_consulta_perfil_asociado_a_su_cuenta(self, consultar):
+        filas = consultas.listar_visitantes(
+            "visitante",
+            tipo_documento="cédula",
+            numero_documento="V-28456123",
+        )
+
+        self.assertEqual(filas, [])
+        sql, binds = consultar.call_args.args[1:3]
+        self.assertIn("WHERE tipo_documento = :tipo_documento", sql)
+        self.assertIn("AND numero_documento = :numero_documento", sql)
+        self.assertEqual(
+            binds,
+            {
+                "tipo_documento": "cédula",
+                "numero_documento": "V-28456123",
+            },
+        )
+        self.assertNotIn("grupo_sanguineo", sql)
+        self.assertNotIn("telefono_emergencia", sql)
+
+    @patch("alonso.bloque3.consultas.db.consultar")
+    def test_visitante_sin_documento_no_consulta_toda_la_tabla(self, consultar):
+        self.assertEqual(consultas.listar_visitantes("visitante"), [])
+        consultar.assert_not_called()
+
+    @patch("alonso.bloque3.consultas.db.consultar", return_value=[])
+    def test_institucion_sin_rif_no_consulta_toda_la_tabla(self, consultar):
+        self.assertEqual(consultas.listar_instituciones("institucion"), [])
+        consultar.assert_not_called()
+
+    @patch("alonso.bloque3.consultas.db.consultar", return_value=[])
+    def test_guia_solo_consulta_su_perfil(self, consultar):
+        consultas.listar_guias(
+            "guia",
+            codigo_licencia="G-0231",
+            rtn="RTN-04512",
+        )
+
+        sql, binds = consultar.call_args.args[1:3]
+        self.assertIn("WHERE codigo_licencia = :codigo_licencia", sql)
+        self.assertIn("AND rtn = :rtn", sql)
+        self.assertEqual(
+            binds,
+            {"codigo_licencia": "G-0231", "rtn": "RTN-04512"},
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

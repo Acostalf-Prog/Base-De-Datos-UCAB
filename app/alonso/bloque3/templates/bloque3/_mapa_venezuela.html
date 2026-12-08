@@ -1,0 +1,109 @@
+<section class="bloque3-mapa" aria-labelledby="{{ mapa_id }}-titulo">
+  <header class="bloque3-mapa__encabezado">
+    <div>
+      <p class="bloque3-kicker">Visor de recorridos</p>
+      <h2 id="{{ mapa_id }}-titulo">{{ mapa_titulo }}</h2>
+    </div>
+    <span class="bloque3-mapa__estado" id="{{ mapa_id }}-estado">
+      {{ mapa_estado }}
+    </span>
+  </header>
+
+  <div class="bloque3-mapa__lienzo">
+    <svg id="{{ mapa_id }}" class="bloque3-mapa__svg"
+         viewBox="0 0 800 520" role="img"
+         aria-labelledby="{{ mapa_id }}-titulo {{ mapa_id }}-descripcion">
+      <desc id="{{ mapa_id }}-descripcion">
+        Mapa esquemático de Venezuela con una ruta ilustrativa por Valencia,
+        Maracay, Caracas y Barcelona.
+      </desc>
+      <defs>
+        <pattern id="{{ mapa_id }}-cuadricula" width="40" height="40"
+                 patternUnits="userSpaceOnUse">
+          <path d="M 40 0 L 0 0 0 40" fill="none"
+                stroke="#8ab6bc" stroke-opacity=".16" stroke-width="1"/>
+        </pattern>
+        <linearGradient id="{{ mapa_id }}-tierra" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#d8edda"/>
+          <stop offset="1" stop-color="#acd8c0"/>
+        </linearGradient>
+      </defs>
+
+      <rect class="bloque3-mapa__mar" x="4" y="4" width="792" height="512" rx="18"/>
+      <rect x="4" y="4" width="792" height="512" rx="18"
+            fill="url(#{{ mapa_id }}-cuadricula)"/>
+      <text class="bloque3-mapa__agua" x="334" y="43">MAR CARIBE</text>
+      <path class="bloque3-mapa__territorio"
+            fill="url(#{{ mapa_id }}-tierra)"
+            d="M 118 76
+               C 128 65, 135 57, 150 55
+               C 169 51, 185 54, 203 59
+               L 239 70 C 252 74, 260 65, 273 66
+               L 301 75 L 337 74 C 350 77, 359 86, 369 94
+               L 399 103 L 438 107 L 486 102 L 531 109
+               L 579 109 C 597 111, 611 117, 624 126
+               L 650 135 C 668 144, 687 157, 701 178
+               L 712 194 L 691 211 L 658 239
+               C 650 249, 645 263, 646 277
+               L 677 314 L 657 350 L 616 359 L 567 364
+               L 529 352 L 490 359 L 463 398
+               C 452 414, 435 423, 419 426
+               L 377 434 L 329 439 L 282 435
+               L 244 418 L 188 389 L 152 363
+               L 137 324 L 109 287 L 94 245
+               C 91 229, 97 215, 104 203
+               L 80 165 L 99 136 L 116 102 Z"/>
+      <path class="bloque3-mapa__lago"
+            d="M 143 171 C 151 157, 164 160, 169 177
+               C 175 196, 167 216, 159 229
+               C 149 224, 145 204, 143 188 Z"/>
+      <text class="bloque3-mapa__rotulo" x="354" y="287">VENEZUELA</text>
+      <text class="bloque3-mapa__rosa" x="749" y="77">N</text>
+      <path class="bloque3-mapa__norte" d="M 755 86 L 755 111 M 749 94 L 755 84 L 761 94"/>
+
+      <g class="bloque3-mapa__demo" id="{{ mapa_id }}-ejemplo">
+        <path class="bloque3-mapa__ruta"
+              d="M 318 137 C 330 126, 342 120, 354 119
+                 S 370 114, 382 119 S 451 140, 487 132"/>
+
+        <g class="bloque3-mapa__hito">
+          <circle cx="318" cy="137" r="10"/>
+          <text class="bloque3-mapa__numero" x="318" y="137">1</text>
+          <title>Hito ilustrativo 1: Valencia</title>
+        </g>
+        <text class="bloque3-mapa__ciudad" x="260" y="126">Valencia</text>
+
+        <g class="bloque3-mapa__hito">
+          <circle cx="354" cy="119" r="10"/>
+          <text class="bloque3-mapa__numero" x="354" y="119">2</text>
+          <title>Hito ilustrativo 2: Maracay</title>
+        </g>
+        <text class="bloque3-mapa__ciudad" x="332" y="153">Maracay</text>
+
+        <g class="bloque3-mapa__hito">
+          <circle cx="382" cy="119" r="10"/>
+          <text class="bloque3-mapa__numero" x="381" y="119">3</text>
+          <title>Hito ilustrativo 3: Caracas</title>
+        </g>
+        <text class="bloque3-mapa__ciudad" x="390" y="103">Caracas</text>
+
+        <g class="bloque3-mapa__hito">
+          <circle cx="487" cy="132" r="13"/>
+          <text class="bloque3-mapa__numero" x="487" y="132">4</text>
+          <title>Hito ilustrativo 4: Barcelona</title>
+        </g>
+        <text class="bloque3-mapa__ciudad" x="501" y="155">Barcelona</text>
+      </g>
+
+      <g class="bloque3-mapa__datos" id="{{ mapa_id }}-datos"></g>
+    </svg>
+  </div>
+
+  <div class="bloque3-mapa__pie">
+    <ul class="bloque3-mapa__leyenda" id="{{ mapa_id }}-leyenda">
+      <li><span class="bloque3-mapa__muestra bloque3-mapa__muestra--ruta"></span>Ruta esquemática</li>
+      <li><span class="bloque3-mapa__muestra bloque3-mapa__muestra--hito">1</span>Hitos de ejemplo</li>
+    </ul>
+    <p class="bloque3-mapa__nota" id="{{ mapa_id }}-nota">{{ mapa_nota }}</p>
+  </div>
+</section>

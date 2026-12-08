@@ -4,11 +4,14 @@
 
 {% block contenido_bloque3 %}
 <h1>Servicios a lo largo de una ruta</h1>
-<p>Selecciona una ruta, una categoría y el punto desde donde iniciar el cálculo.</p>
+<p>
+  Explora los comercios cercanos a los hitos de una ruta y estima el tiempo
+  desde el inicio o desde tu ubicación.
+</p>
 
 <form method="get" action="{{ url_for('bloque3.reporte_rc03') }}">
   <label for="ruta">Ruta</label>
-  <select id="ruta" name="ruta" required>
+  <select id="ruta" name="ruta" required {% if not rutas %}disabled{% endif %}>
     <option value="">Selecciona una ruta</option>
     {% for r in rutas %}
       {% set idx = loop.index0|string %}
@@ -19,7 +22,8 @@
   </select>
 
   <label for="categoria">Categoría comercial</label>
-  <select id="categoria" name="categoria" required>
+  <select id="categoria" name="categoria" required
+          {% if not categorias %}disabled{% endif %}>
     <option value="">Selecciona una categoría</option>
     {% for c in categorias %}
       <option value="{{ c }}" {{ 'selected' if c == categoria }}>{{ c }}</option>
@@ -48,8 +52,41 @@
            min="-180" max="180" value="{{ longitud }}">
   </fieldset>
 
-  <button type="submit">Consultar servicios</button>
+  <button type="submit" {% if not rutas or not categorias %}disabled{% endif %}>
+    Consultar servicios
+  </button>
 </form>
+
+{% if not rutas or not categorias %}
+  <aside class="bloque3-vacio" role="status">
+    <h2>La consulta aún no tiene opciones cargadas</h2>
+    <p>
+      {% if not rutas and not categorias %}
+        No hay rutas ni categorías comerciales disponibles para esta cuenta.
+      {% elif not rutas %}
+        No hay rutas disponibles para esta cuenta.
+      {% else %}
+        No hay categorías comerciales disponibles para esta cuenta.
+      {% endif %}
+      El mapa de ejemplo sirve como vista previa; no son resultados de la base
+      de datos.
+    </p>
+  </aside>
+{% endif %}
+
+{% set mapa_id = "mapa-rc03" %}
+{% set mapa_titulo = "Ruta, hitos y servicios" %}
+{% if mapa.puntos or mapa.servicios %}
+  {% set mapa_estado = "Datos de la consulta" %}
+  {% set mapa_nota = "Los marcadores muestran las coordenadas registradas para esta consulta. El trazado es esquemático y no representa navegación vial." %}
+{% elif ruta and categoria %}
+  {% set mapa_estado = "Sin coordenadas registradas" %}
+  {% set mapa_nota = "La selección no tiene coordenadas disponibles para dibujar; se muestra el recorrido ilustrativo." %}
+{% else %}
+  {% set mapa_estado = "Ejemplo ilustrativo" %}
+  {% set mapa_nota = "Recorrido esquemático Valencia → Maracay → Caracas → Barcelona. Los hitos son demostrativos y no representan registros de la base de datos ni navegación vial." %}
+{% endif %}
+{% include "bloque3/_mapa_venezuela.html" %}
 
 {% if ruta and categoria %}
   <h2>
@@ -65,11 +102,15 @@
     <p>Punto usado para el cálculo: {{ punto_partida }}</p>
   {% endif %}
 
-  <section aria-labelledby="mapa-titulo">
-    <h3 id="mapa-titulo">Mapa esquemático de la ruta y los servicios</h3>
-    <svg id="mapa-rc03" viewBox="0 0 800 360"
-         role="img" aria-label="Puntos de la ruta y servicios encontrados"></svg>
-    <p>La línea conecta los puntos georreferenciados según el orden de la ruta.</p>
+  <section aria-labelledby="resultados-titulo">
+    <h2 id="resultados-titulo">Resultados de la consulta</h2>
+    <p>
+      {% if servicios %}
+        Se encontraron {{ servicios|length }} servicios para esta ruta y categoría.
+      {% else %}
+        No se encontraron servicios para la combinación seleccionada.
+      {% endif %}
+    </p>
   </section>
 
   <table>
@@ -114,52 +155,143 @@
   <script>
     (() => {
       const data = {{ mapa|tojson }};
-      const svg = document.getElementById("mapa-rc03");
+      const svg = document.getElementById("{{ mapa_id }}");
+      const demo = document.getElementById("{{ mapa_id }}-ejemplo");
+      const layer = document.getElementById("{{ mapa_id }}-datos");
+      const legend = document.getElementById("{{ mapa_id }}-leyenda");
       const ns = "http://www.w3.org/2000/svg";
-      const all = [...data.puntos, ...data.servicios];
-      if (!all.length) {
-        svg.textContent = "No hay coordenadas disponibles para mostrar.";
-        return;
+      const project = point => ({
+        x: 42 + ((Number(point.longitud) + 74) / 15) * 716,
+        y: 28 + ((13 - Number(point.latitud)) / 13) * 464
+      });
+      const hasCoordinates = point =>
+        point.latitud !== null &&
+        point.latitud !== undefined &&
+        point.longitud !== null &&
+        point.longitud !== undefined &&
+        Number.isFinite(Number(point.latitud)) &&
+        Number.isFinite(Number(point.longitud));
+      const points = data.puntos.filter(hasCoordinates);
+      const services = data.servicios.filter(hasCoordinates);
+
+      if (!points.length && !services.length) return;
+
+      demo.setAttribute("display", "none");
+      const routePoints = points.map(point => ({
+        point,
+        position: project(point)
+      }));
+
+      if (routePoints.length > 1) {
+        const line = document.createElementNS(ns, "polyline");
+        line.setAttribute(
+          "points",
+          routePoints.map(item => `${item.position.x},${item.position.y}`).join(" ")
+        );
+        line.setAttribute("class", "bloque3-mapa__ruta");
+        layer.appendChild(line);
       }
 
-      const lats = all.map(p => p.latitud);
-      const lons = all.map(p => p.longitud);
-      const minLat = Math.min(...lats), maxLat = Math.max(...lats);
-      const minLon = Math.min(...lons), maxLon = Math.max(...lons);
-      const x = lon => 30 + (maxLon === minLon ? 0.5 :
-        (lon - minLon) / (maxLon - minLon)) * 740;
-      const y = lat => 330 - (maxLat === minLat ? 0.5 :
-        (lat - minLat) / (maxLat - minLat)) * 300;
-
-      const ruta = data.puntos
-        .map(p => `${x(p.longitud)},${y(p.latitud)}`)
-        .join(" ");
-      if (ruta) {
-        const linea = document.createElementNS(ns, "polyline");
-        linea.setAttribute("points", ruta);
-        linea.setAttribute("fill", "none");
-        linea.setAttribute("stroke", "#3567a8");
-        linea.setAttribute("stroke-width", "4");
-        svg.appendChild(linea);
-      }
-
-      for (const [lista, color] of [
-        [data.puntos, "#3567a8"],
-        [data.servicios, "#d84a3a"]
-      ]) {
-        for (const punto of lista) {
-          const marca = document.createElementNS(ns, "circle");
-          marca.setAttribute("cx", x(punto.longitud));
-          marca.setAttribute("cy", y(punto.latitud));
-          marca.setAttribute("r", lista === data.servicios ? "7" : "4");
-          marca.setAttribute("fill", color);
-
-          const titulo = document.createElementNS(ns, "title");
-          titulo.textContent = punto.nombre || punto.tipo || "Punto de ruta";
-          marca.appendChild(titulo);
-          svg.appendChild(marca);
+      const ocupadas = [];
+      const despliegues = [
+        [0, 0],
+        [-18, -14],
+        [18, -14],
+        [-18, 14],
+        [18, 14],
+        [0, -26],
+        [0, 26],
+        [-30, 0],
+        [30, 0],
+        [-30, -24],
+        [30, -24],
+        [-30, 24],
+        [30, 24]
+      ];
+      const separarMarcador = origen => {
+        for (const [dx, dy] of despliegues) {
+          const candidato = { x: origen.x + dx, y: origen.y + dy };
+          if (ocupadas.every(posicion =>
+            Math.hypot(posicion.x - candidato.x, posicion.y - candidato.y) >= 22
+          )) {
+            ocupadas.push(candidato);
+            return candidato;
+          }
         }
-      }
+        ocupadas.push(origen);
+        return origen;
+      };
+      const addMarker = (point, position, index, type) => {
+        const visible = separarMarcador(position);
+        if (visible.x !== position.x || visible.y !== position.y) {
+          const connector = document.createElementNS(ns, "line");
+          connector.setAttribute("class", "bloque3-mapa__conector");
+          connector.setAttribute("x1", position.x);
+          connector.setAttribute("y1", position.y);
+          connector.setAttribute("x2", visible.x);
+          connector.setAttribute("y2", visible.y);
+          layer.appendChild(connector);
+        }
+
+        const marker = document.createElementNS(ns, "g");
+        marker.setAttribute(
+          "class",
+          `bloque3-mapa__marcador bloque3-mapa__marcador--${type}`
+        );
+        marker.setAttribute("transform", `translate(${visible.x} ${visible.y})`);
+
+        const circle = document.createElementNS(ns, "circle");
+        circle.setAttribute("r", type === "servicio" ? "8" : "9");
+        marker.appendChild(circle);
+
+        if (type !== "servicio") {
+          const number = document.createElementNS(ns, "text");
+          number.setAttribute("class", "bloque3-mapa__numero");
+          number.setAttribute("y", "1");
+          number.textContent = String(index + 1);
+          marker.appendChild(number);
+        }
+
+        const title = document.createElementNS(ns, "title");
+        title.textContent = point.nombre || point.tipo || "Punto de ruta";
+        marker.appendChild(title);
+        layer.appendChild(marker);
+      };
+
+      routePoints.forEach(({ point, position }, index) => {
+        const type = point.tipo === "hito" ? "hito" : "parada";
+        addMarker(point, position, index, type);
+      });
+      services.forEach((point, index) => {
+        addMarker(point, project(point), index, "servicio");
+      });
+
+      while (legend.firstChild) legend.removeChild(legend.firstChild);
+      const addLegendItem = (label, type) => {
+        const item = document.createElement("li");
+        const marker = document.createElement("span");
+        marker.className = `bloque3-mapa__muestra bloque3-mapa__muestra--${type}`;
+        marker.setAttribute("aria-hidden", "true");
+        item.appendChild(marker);
+        item.appendChild(document.createTextNode(label));
+        legend.appendChild(item);
+      };
+      routePoints.forEach(({ point }, index) => {
+        const kind = point.tipo === "hito" ? "Hito" : "Parada";
+        addLegendItem(`${kind} ${index + 1}: ${point.nombre || "Sin nombre"}`, kind.toLowerCase());
+      });
+      services.forEach((point, index) => {
+        addLegendItem(`Servicio ${index + 1}: ${point.nombre || "Sin nombre"}`, "servicio");
+      });
+
+      document.getElementById("{{ mapa_id }}-estado").textContent =
+        "Datos de la consulta";
+      document.getElementById("{{ mapa_id }}-nota").textContent =
+        "Los marcadores muestran las coordenadas registradas. El trazado es esquemático y no representa navegación vial.";
+      svg.setAttribute(
+        "aria-label",
+        `Mapa de Venezuela con ${routePoints.length} hitos o paradas y ${services.length} servicios.`
+      );
     })();
   </script>
 {% endif %}
