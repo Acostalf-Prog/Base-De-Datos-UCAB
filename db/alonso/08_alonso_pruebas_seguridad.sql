@@ -5,7 +5,8 @@
 -- =====================================================================
 
 SET DEFINE ON
-DEFINE CLAVE_DEMO = Rutas_App_2026
+SET VERIFY OFF
+ACCEPT CLAVE_DEMO CHAR PROMPT 'Clave Oracle de las cuentas APP_* (oculta): ' HIDE
 DEFINE DSN = //localhost:1521/FREEPDB1
 SET SERVEROUTPUT ON SIZE UNLIMITED
 SET FEEDBACK OFF
